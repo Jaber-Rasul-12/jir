@@ -94,9 +94,8 @@ tabs:
         customer_bail:
             label: 'car.car::lang.model.rent.customer_bail'
             span: auto
-            type: relationmanager
+            type: relation
             select: full_name
-            placeholder: car.car::lang.plugin.select
             tab: 'car.car::lang.plugin.guarantee'
 
         name_first_witness:
