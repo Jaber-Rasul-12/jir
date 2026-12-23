@@ -247,7 +247,7 @@ public function getContractHtml()
         <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:8px;">
 
             <div>
-                <h3 style="color:#2c3e50; border-bottom:1.5px solid #3498db; padding-bottom:2px; margin:0 0 5px 0; font-size:13px;">المادة 9: حالات الفسخ</h3>
+                <h3 style="color:#2c3e50; border-bottom:1.5px solid #3498db; padding-bottom:2px; margin:0 0 5px 0; font-size:13px;">المادة 7: حالات الفسخ</h3>
                 <div style="background:#f9f9f9; padding:8px 12px; border-radius:6px; font-size:11.5px; line-height:1.7;">
                     <ul style="padding-right:18px; margin:0;">
                         <li>استعمال السيارة في غير الغرض المخصص لها أو بما ينافي الآداب العامة.</li>
@@ -259,7 +259,7 @@ public function getContractHtml()
             </div>
 
             <div>
-                <h3 style="color:#2c3e50; border-bottom:1.5px solid #3498db; padding-bottom:2px; margin:0 0 5px 0; font-size:13px;">المادة 10: النزاعات</h3>
+                <h3 style="color:#2c3e50; border-bottom:1.5px solid #3498db; padding-bottom:2px; margin:0 0 5px 0; font-size:13px;">المادة 8: النزاعات</h3>
                 <div style="background:#f9f9f9; padding:8px 12px; border-radius:6px; font-size:11.5px; line-height:1.7;">
                     <div>كل نزاع ينشأ بخصوص تفسير أو تنفيذ هذا العقد يكون الفصل فيه من اختصاص محاكم  سوريا.</div>
                 </div>
@@ -269,7 +269,7 @@ public function getContractHtml()
 
         <!-- المادة 11: أحكام عامة -->
         <div style="margin-bottom:8px;">
-            <h3 style="color:#2c3e50; border-bottom:1.5px solid #3498db; padding-bottom:2px; margin:0 0 5px 0; font-size:13px;">المادة 11: أحكام عامة</h3>
+            <h3 style="color:#2c3e50; border-bottom:1.5px solid #3498db; padding-bottom:2px; margin:0 0 5px 0; font-size:13px;">المادة 9: أحكام عامة</h3>
             <div style="background:#f9f9f9; padding:8px 12px; border-radius:6px; font-size:11.5px; line-height:1.7;">
                 <ol style="padding-right:18px; margin:0;">
                     <li>تعتبر مقدمة هذا العقد جزءاً لا يتجزأ منه.</li>
