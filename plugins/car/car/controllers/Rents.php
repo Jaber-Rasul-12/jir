@@ -30,8 +30,11 @@ class Rents extends Controller
         $url = post('url');
 
 
-        if (($url == 'create') && !empty($url)) {
-            return "car/car/rents";
+      
+
+
+                if (($url == 'create') && !empty($url)) {
+            return "car/car/rents/create";
         }else if (($url == 'preview') && !empty($url)) {
             return "car/car/rents/$url/$model->id";
         }else {
