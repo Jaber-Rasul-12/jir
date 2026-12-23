@@ -27,25 +27,20 @@ tabs:
             tab: 'car.car::lang.plugin.parties_to_the_contract'
 
 
-        # car:
-        #     label: 'car.car::lang.model.rent.car'
-        #     span: auto
-        #     type: relationmanager
-        #     select: chassis_number
-        #     placeholder: car.car::lang.plugin.select
-        #     tab: 'car.car::lang.plugin.car'
-        cars:
-            label: 'car.car::lang.model.salecontract.cars'
-            span: full
-            type: relationmanager
-            context: ['update', 'preview']
+        car:
+            label: 'car.car::lang.model.rent.car'
+            span: auto
+            type: relation
+            select: chassis_number
             placeholder: car.car::lang.plugin.select
             tab: 'car.car::lang.plugin.car'
+
 
         start_date:
             label: 'car.car::lang.model.rent.start_date'
             span: auto
             type: datepicker
+            default: '2026/01/01'
             ignoreTimezone: true
             tab: 'car.car::lang.plugin.lease_term'
 
@@ -53,12 +48,14 @@ tabs:
             label: 'car.car::lang.model.rent.end_date'
             span: auto
             type: datepicker
+            default: '2026/01/01'
             ignoreTimezone: true
             tab: 'car.car::lang.plugin.lease_term'
         watch_price:
             label: 'car.car::lang.model.rent.watch_price'
             span: auto
             type: number
+            default: '1150'
             tab: 'car.car::lang.plugin.lease_term'
         
         
@@ -66,10 +63,12 @@ tabs:
             label: 'car.car::lang.model.rent.rent_allowance'
             span: auto
             type: number
+            default: '0'
             tab: 'car.car::lang.plugin.rent_allowance'
         additional_rent_amount:
             label: 'car.car::lang.model.rent.additional_rent_amount'
             span: auto
+            default: '0'
             type: number
             tab: 'car.car::lang.plugin.rent_allowance'
 
@@ -78,6 +77,7 @@ tabs:
             label: 'car.car::lang.model.rent.insurance_number'
             span: auto
             type: text
+            default: '0'
             tab: 'car.car::lang.plugin.insurance'
 
 
@@ -85,6 +85,7 @@ tabs:
             label: 'car.car::lang.model.rent.the_second_team_paid_for_any_damage'
             span: auto
             type: number
+            default: '0'
             tab: 'car.car::lang.plugin.warranty'
 
 
@@ -100,10 +101,12 @@ tabs:
             label: 'car.car::lang.model.rent.name_first_witness'
             span: auto
             type: text
+            default: '-----'
             tab: 'car.car::lang.plugin.witnesses'
         name_second_witness:
             label: 'car.car::lang.model.rent.name_second_witness'
             span: auto
+            default: '-----'
             type: text
             tab: 'car.car::lang.plugin.witnesses'
         photos:
