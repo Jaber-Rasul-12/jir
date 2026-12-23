@@ -39,11 +39,32 @@ customer_bail:
 #  Relation Behavior Config
 # ===================================
 
-car:
-    label: 'car.car::lang.model.rent.car'
+# car:
+#     label: 'car.car::lang.model.rent.car'
+#     view:
+#         form: $/car/car/models/car/fields.yaml
+#         toolbarButtons: create|add|link|update|delete|refresh
+#     manage:
+#         form: $/car/car/models/car/fields.yaml
+#         list: $/car/car/models/car/columns.yaml
+cars:
+    label: Role
     view:
-        form: $/car/car/models/car/fields.yaml
-        toolbarButtons: create|add|link|update|delete|refresh
+        list: $/car/car/models/car/columns_.yaml
+        toolbarButtons: add|remove
+    
     manage:
+        list: $/car/car/models/car/columns_.yaml
         form: $/car/car/models/car/fields.yaml
-        list: $/car/car/models/car/columns.yaml
+        recordsPerPage: 10
+        showSearch: true
+        scope: search
+        # search:
+        #     prompt: 'ابحث عن رقم الشاصي'
+        #     mode: contains
+        #     scope: search  
+        # showSorting: true
+        # defaultSort:
+        #     column: chassis_number
+        #     direction: asc
+        showSetup: true

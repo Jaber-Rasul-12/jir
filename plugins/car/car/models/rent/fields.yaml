@@ -27,14 +27,20 @@ tabs:
             tab: 'car.car::lang.plugin.parties_to_the_contract'
 
 
-        car:
-            label: 'car.car::lang.model.rent.car'
-            span: auto
+        # car:
+        #     label: 'car.car::lang.model.rent.car'
+        #     span: auto
+        #     type: relationmanager
+        #     select: chassis_number
+        #     placeholder: car.car::lang.plugin.select
+        #     tab: 'car.car::lang.plugin.car'
+        cars:
+            label: 'car.car::lang.model.salecontract.cars'
+            span: full
             type: relationmanager
-            select: chassis_number
+            context: ['update', 'preview']
             placeholder: car.car::lang.plugin.select
             tab: 'car.car::lang.plugin.car'
-
 
         start_date:
             label: 'car.car::lang.model.rent.start_date'
