@@ -50,7 +50,7 @@ tabs:
             label: 'car.car::lang.model.rent.end_date'
             span: auto
             type: datepicker
-            default: '2026/01/01'
+            default: '2027/01/01'
             ignoreTimezone: true
             tab: 'car.car::lang.plugin.lease_term'
         watch_price:
