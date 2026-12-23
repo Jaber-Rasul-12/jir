@@ -2,6 +2,7 @@
 
 use Backend\Classes\Controller;
 use BackendMenu;
+use Car\Car\Models\Rent;
 
 class Rents extends Controller
 {
@@ -44,5 +45,22 @@ class Rents extends Controller
                 return "car/car/rents/update/$model->id";
             }
         }
+    }
+
+    public function printall()
+    {
+        // جلب كل العقود مع العلاقات (لتجنب N+1 queries)
+        $rents = Rent::with([
+            'car',
+            'car.brand',
+            'car.model',
+            'customer_owner',
+            'customer_tenant',
+            'customer_bail',
+        ])->get();
+
+        $this->vars['rents']  = $rents;
+        $this->vars['count']  = $rents->count();
+        $this->vars['today']  = now()->format('Y-m-d');
     }
 }
