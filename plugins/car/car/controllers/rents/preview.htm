@@ -7,192 +7,214 @@
 
 <?php if (!$this->fatalError): ?>
 
-    <div class="contract-preview-container" style="padding: 20px; background: #eef2f7; min-height: 80vh;">
+<div class="contract-preview-container">
 
-        <!-- شريط الأدوات العلوي -->
-        <div style="max-width: 1100px; margin: 0 auto 20px auto; display: flex; justify-content: space-between; align-items: center; background: #fff; padding: 12px 25px; border-radius: 8px; box-shadow: 0 2px 6px rgba(0,0,0,0.1);">
-            <div>
-                <span style="font-weight: bold; color: #2c3e50; font-size: 16px;">📄 معاينة العقد</span>
-                <span style="margin-right: 20px; color: #7f8c8d; font-size: 14px;">رقم العقد: #<?= $formModel->id ?></span>
-            </div>
-            <div>
-                <button onclick="window.print()" class="btn btn-primary" style="background: #2980b9; border: none; padding: 8px 20px; border-radius: 6px; color: #fff; cursor: pointer; font-size: 14px;">
-                    <i class="icon-print"></i> طباعة العقد
-                </button>
-                <a href="<?= Backend::url('car/car/rents') ?>" class="btn btn-default" style="margin-right: 10px; padding: 8px 20px; border-radius: 6px; background: #ecf0f1; color: #2c3e50; text-decoration: none; font-size: 14px;">
-                    <i class="icon-chevron-left"></i> الرجوع
-                </a>
-            </div>
+    <!-- شريط الأدوات -->
+    <div class="contract-toolbar">
+        <div class="toolbar-info">
+            <span class="toolbar-title">📄 معاينة العقد</span>
+            <span class="toolbar-id">رقم العقد: #<?= $formModel->id ?></span>
         </div>
+        <div class="toolbar-actions">
+            <button onclick="ContractPreview.zoomOut()" class="cp-btn cp-btn-default" title="تصغير">−</button>
+            <button onclick="ContractPreview.zoomIn()"  class="cp-btn cp-btn-default" title="تكبير">+</button>
+            <button onclick="ContractPreview.resetZoom()" class="cp-btn cp-btn-default" title="الحجم الطبيعي">↺</button>
+            <button onclick="window.print()" class="cp-btn cp-btn-primary">
+                <i class="icon-print"></i> طباعة
+            </button>
+            <a href="<?= Backend::url('car/car/rents') ?>" class="cp-btn cp-btn-default">
+                <i class="icon-chevron-left"></i> الرجوع
+            </a>
+        </div>
+    </div>
 
-        <!-- عرض العقد -->
-        <div style="max-width: 1100px; margin: 0 auto;">
+    <!-- منطقة العقد -->
+    <div class="contract-stage">
+        <div id="contract-paper" class="contract-paper">
             <?= $formModel->getContractHtml() ?>
         </div>
-
     </div>
+
+</div>
 
 <?php else: ?>
     <p class="flash-message static error"><?= e($this->fatalError) ?></p>
 <?php endif ?>
 
-<!-- تحسينات إضافية للطباعة -->
 <style>
-/* إخفاء عناصر التحكم في الطباعة */
+/* ============================================================
+   تنسيقات الشاشة
+   ============================================================ */
+.contract-preview-container {
+    background: #eef2f7;
+    min-height: 85vh;
+    padding: 20px;
+    direction: rtl;
+}
+
+.contract-toolbar {
+    max-width: 1100px;
+    margin: 0 auto 20px auto;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background: #fff;
+    padding: 10px 18px;
+    border-radius: 8px;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.08);
+    flex-wrap: wrap;
+    gap: 10px;
+}
+.toolbar-info { display:flex; align-items:center; gap:15px; }
+.toolbar-title { font-weight:bold; color:#2c3e50; font-size:15px; }
+.toolbar-id    { color:#7f8c8d; font-size:13px; }
+.toolbar-actions { display:flex; gap:8px; flex-wrap:wrap; }
+
+.cp-btn {
+    padding: 6px 14px;
+    border-radius: 6px;
+    font-size: 13px;
+    cursor: pointer;
+    text-decoration: none;
+    border: 1px solid transparent;
+    transition: all .15s;
+    display:inline-flex; align-items:center; gap:6px;
+}
+.cp-btn:hover { opacity: .85; }
+.cp-btn-primary { background:#2980b9; color:#fff; border-color:#2980b9; }
+.cp-btn-default { background:#ecf0f1; color:#2c3e50; border-color:#d5dbdb; }
+
+.contract-stage {
+    display: flex;
+    justify-content: center;
+    overflow-x: auto;
+    padding: 10px 0 30px 0;
+}
+
+/* الورقة نفسها — A4 */
+.contract-paper {
+    --zoom: 1;
+    width: 210mm;
+    min-height: 297mm;
+    background: #fff;
+    padding: 12mm;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.15);
+    transform: scale(var(--zoom));
+    transform-origin: top center;
+    transition: transform .2s;
+}
+
+/* إخفاء خلفية العقد في الشاشة افتراضياً (تظهر في الطباعة) */
+.contract-background-image { display: none; }
+
+/* ============================================================
+   تنسيقات الطباعة — صفحة واحدة A4
+   ============================================================ */
 @media print {
-    body { 
-        background: #fff !important; 
-        margin: 0 !important; 
-        padding: 0 !important; 
-    }
-    .contract-preview-container { 
-        padding: 0 !important; 
-        background: #fff !important; 
-    }
-    .btn, .breadcrumb, .form-buttons, .back-button { 
-        display: none !important; 
-    }
-    .contract-wrapper { 
-        box-shadow: none !important; 
-        padding: 0 !important; 
-        background: #fff !important; 
-    }
-    .contract-wrapper > div { 
-        box-shadow: none !important; 
-        padding: 20px !important; 
+    /* إخفاء كل شيء خارج العقد */
+    body, html {
+        background: #fff !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        border: 0 !important;
     }
 
-    /* إظهار صورة الخلفية عند الطباعة */
+    /* إخفاء عناصر الواجهة */
+    #layout-mainmenu, #layout-sidenav, #layout-sidenav-2,
+    .control-toolbar, .control-breadcrumb, .breadcrumb,
+    .layout-topmenu, footer, .sidemenu, .hint-field,
+    .contract-toolbar, .form-buttons, .back-button,
+    .btn, a.btn, .dropdown, .btn-group,
+    #print_button, #reutrnpreview, .sigNav, #name_signature {
+        display: none !important;
+        visibility: hidden !important;
+    }
+
+    .contract-preview-container {
+        background: #fff !important;
+        padding: 0 !important;
+        min-height: 0 !important;
+    }
+
+    .contract-stage {
+        padding: 0 !important;
+        overflow: visible !important;
+    }
+
+    /* الورقة بحجم A4 بدون transform */
+    .contract-paper {
+        width: 100% !important;
+        min-height: 0 !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        box-shadow: none !important;
+        transform: none !important;
+        background: #fff !important;
+        page-break-inside: auto;
+    }
+
+    .contract-wrapper {
+        box-shadow: none !important;
+        padding: 0 !important;
+        background: #fff !important;
+        border-radius: 0 !important;
+        max-width: 100% !important;
+        margin: 0 !important;
+    }
+
+    /* إظهار خلفية العقد (الشعار) عند الطباعة */
     .contract-background-image {
         display: block !important;
         position: fixed !important;
-        top: 0 !important;
-        left: 0 !important;
-        width: 100% !important;
-        height: 100% !important;
-        object-fit: cover !important;
-        opacity: 0.08 !important;
-        z-index: -1 !important;
+        top: 50% !important;
+        left: 50% !important;
+        transform: translate(-50%, -50%) !important;
+        width: 60% !important;
+        opacity: 0.06 !important;
+        z-index: 0 !important;
         pointer-events: none !important;
     }
 
-    /* التأكد من أن محتوى العقد فوق الخلفية */
-    .contract-wrapper > div:last-child {
-        position: relative !important;
-        z-index: 1 !important;
-        background: rgba(255,255,255,0.95) !important;
-        padding: 30px !important;
-        border-radius: 0 !important;
-        box-shadow: none !important;
-    }
+    /* ضبط حجم الخط ليتناسب مع صفحة واحدة */
+    body { zoom: 78%; }
 
-    /* إلغاء أي خلفية من @page */
-    @page {
-        background: none !important;
-        margin: 15mm !important;
-    }
-
-    /* إخفاء العناصر الأخرى */
-    .control-toolbar .toolbar-item .btn,
-    .control-toolbar .toolbar-item .btn-group,
-    .control-toolbar .toolbar-item .dropdown {
-        display: none !important;
-    }
-
-    .page-break-before {
-        page-break-before: always;
-        break-before: page;
-        float: none !important;
-        margin-top: 40px;
-    }
-
-    #layout-mainmenu,
-    #layout-sidenav,
-    #broadcamp,
-    #reutrnpreview,
-    .sigNav,
-    #name_signature,
-    #layout-sidenav-2,
-    .sidemenu,
-    .control-breadcrumb,
-    #print_button,
-    .wn-icon-chevron-left,
-    a.btn,
-    .layout-topmenu,
-    footer,
-    .hint-field {
-        display: none !important;
-        visibility: hidden;
-    }
-
-    html, body {
-        border: 1px solid white;
-        height: 99%;
-        page-break-after: avoid;
-        page-break-before: avoid;
-    }
-
-    #img-image-background {
-        display: inline !important;
-        position: absolute;
-        top: 50%;
-        left: 50%;
-        width: 70%;
-        opacity: 1;
-    }
-
-    body {
-        margin: 0px !important;
-        padding: 0px !important;
-        border: none;
-        zoom: 75%;
-    }
-
-    .switch-field:has(input[readonly]) {
-        opacity: 1 !important;
-    }
-
-    .form-group {
-        margin-right: 0px !important;
+    /* منع كسر العناصر الصغيرة */
+    h1, h2, h3, h4, table, tr, td, .form-group {
         page-break-inside: avoid !important;
-        padding: 0 !important;
     }
 
-    .form-group, .form-group.layout-item {
-        padding-bottom: 0 !important;
-    }
-
-    #Filter-listFilter {
-        display: none !important;
-    }
-
-    .section-field .field-section {
-        border-bottom: 2px solid #000;
-        font-weight: bold;
-        font-size: 1.2em !important;
+    @page {
+        size: A4 portrait;
+        margin: 8mm;
+        background: none !important;
     }
 }
 
-/* تنسيقات للشاشة (غير الطباعة) */
-#img-image-background {
-    display: none;
-}
-
-#print, #reutrnpreview {
-    z-index: 0;
-    position: relative;
-}
-
-#text_background, #image_Backround {
-    position: absolute;
-    width: 500px;
-    height: 500px;
-    opacity: 0.1;
-    z-index: 0;
-}
-
-/* تحسين المظهر العام */
-.contract-preview-container .btn:hover {
-    opacity: 0.85;
+/* ============================================================
+   تحسينات إضافية للويب (الشاشة)
+   ============================================================ */
+@media screen {
+    .contract-wrapper h3 {
+        font-size: 13px !important;
+    }
 }
 </style>
+
+<script>
+window.ContractPreview = {
+    zoom: 1,
+    paper: null,
+    init() {
+        this.paper = document.getElementById('contract-paper');
+        if (this.paper) this.apply();
+    },
+    apply() {
+        if (!this.paper) return;
+        this.paper.style.setProperty('--zoom', this.zoom);
+    },
+    zoomIn()  { this.zoom = Math.min(1.5, this.zoom + 0.1); this.apply(); },
+    zoomOut() { this.zoom = Math.max(0.5, this.zoom - 0.1); this.apply(); },
+    resetZoom() { this.zoom = 1; this.apply(); }
+};
+document.addEventListener('DOMContentLoaded', () => ContractPreview.init());
+</script>
