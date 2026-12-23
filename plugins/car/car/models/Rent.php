@@ -190,7 +190,7 @@ public function getContractHtml()
                 <div style="background:#f9f9f9; padding:8px 12px; border-radius:6px; font-size:11.5px; line-height:1.7;">
                     <div><strong>من:</strong> {$startDate}</div>
                     <div><strong>إلى:</strong> {$endDate}</div>
-                    <div><strong>المدة:</strong> {$rentDuration}  شهر</div>
+                    <div><strong>المدة:</strong> {$rentDuration}  شهري</div>
                 </div>
             </div>
 
