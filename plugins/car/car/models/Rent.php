@@ -303,7 +303,7 @@ public function getContractHtml()
             </div>
             
             <div style="text-align:left; margin-top:6px; font-size:11.5px; color:#7f8c8d;">
-                <strong>حُرر في:</strong> ................ &nbsp;&nbsp; <strong>بتاريخ:</strong> {$today}
+                <strong>حُرر بتاريخ:</strong>  &nbsp;&nbsp; <strong></strong> {$today}
             </div>
         </div>
 
