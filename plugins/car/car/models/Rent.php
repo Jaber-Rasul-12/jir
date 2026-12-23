@@ -116,7 +116,7 @@ public function getContractHtml()
     $bailId           = $bail ? $bail->id_number : '...........................';
     $witness1         = $this->name_first_witness ?? '...........................';
     $witness2         = $this->name_second_witness ?? '...........................';
-    $today            = now()->format('Y-m-d');
+    $today            = '2026-01-01';
     $imageUrl         = e(\Backend\Models\BrandSetting::getFavicon());
 
     $html = <<<HTML
