@@ -194,6 +194,14 @@ public function getContractHtml()
                 </div>
             </div>
 
+
+        </div>
+
+
+                <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:8px;">
+
+
+
             <div>
                 <h3 style="color:#2c3e50; border-bottom:1.5px solid #3498db; padding-bottom:2px; margin:0 0 5px 0; font-size:13px;">المادة 3: بدل الإيجار</h3>
                 <div style="background:#f9f9f9; padding:8px 12px; border-radius:6px; font-size:11.5px; line-height:1.7;">
