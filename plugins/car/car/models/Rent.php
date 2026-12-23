@@ -205,8 +205,8 @@ public function getContractHtml()
             <div>
                 <h3 style="color:#2c3e50; border-bottom:1.5px solid #3498db; padding-bottom:2px; margin:0 0 5px 0; font-size:13px;">المادة 3: بدل الإيجار</h3>
                 <div style="background:#f9f9f9; padding:8px 12px; border-radius:6px; font-size:11.5px; line-height:1.7;">
-                    <div>بدل الإيجار: <strong style="color:#c0392b;">{$rentPrice} $</strong> عن كل (ساعة/يوم/شهر).</div>
-                    <div>التأخير: <strong style="color:#c0392b;">{$additionalRent} $</strong> عن كل ساعة/يوم تأخير.</div>
+                    <div>بدل الإيجار: <strong style="color:#c0392b;">{$rentPrice} $</strong> عن كل شهر</div>
+                   
                 </div>
             </div>
 
