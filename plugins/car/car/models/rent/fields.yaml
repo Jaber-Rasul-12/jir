@@ -14,14 +14,16 @@ tabs:
     fields:
         customer_owner:
             label: 'car.car::lang.model.rent.customer_owner'
-            type: relationmanager
+            # type: relationmanager
+            type: relation
+            select: full_name
             span: full
             placeholder: car.car::lang.plugin.select
             tab: 'car.car::lang.plugin.parties_to_the_contract'
         customer_tenant:
             label: 'car.car::lang.model.rent.customer_tenant'
             span: full
-            type: relationmanager
+            type: relation
             select: full_name
             placeholder: car.car::lang.plugin.select
             tab: 'car.car::lang.plugin.parties_to_the_contract'
