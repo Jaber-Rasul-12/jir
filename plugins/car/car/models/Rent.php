@@ -151,9 +151,9 @@ public function getContractHtml()
                 <h3 style="margin:0 0 4px 0; color:#27ae60; font-size:13px;">الفريق الثاني (المستأجر)</h3>
                 <div style="font-size:11.5px; line-height:1.6;">
                     <div><strong>الاسم:</strong> {$tenantName}</div>
-                    <div><strong>الهوية:</strong> {$tenantId} &nbsp;|&nbsp; <strong>الهاتف:</strong> {$tenantPhone}</div>
+                    <div><strong>الهوية:</strong> {$tenantId} &nbsp;|&nbsp; </div>
                     <div><strong>العنوان:</strong> {$tenantAddress}</div>
-                    <div><strong>إجازة السوق:</strong> {$tenantLicense} ({$tenantLicenseType}) — صالحة لغاية: {$tenantLicenseExpiry}</div>
+                   
                 </div>
             </div>
 
@@ -190,7 +190,7 @@ public function getContractHtml()
                 <div style="background:#f9f9f9; padding:8px 12px; border-radius:6px; font-size:11.5px; line-height:1.7;">
                     <div><strong>من:</strong> {$startDate}</div>
                     <div><strong>إلى:</strong> {$endDate}</div>
-                    <div><strong>المدة:</strong> {$rentDuration} ساعة/يوم/شهر</div>
+                    <div><strong>المدة:</strong> {$rentDuration}  شهر</div>
                 </div>
             </div>
 
@@ -224,6 +224,7 @@ public function getContractHtml()
                     <li>تحمل كافة مخالفات السير التي تقع بعد استلام السيارة.</li>
                     <li>إبلاغ الفريق الأول فوراً بأي حادث وتنظيم محضر ضبط شرطة المرور.</li>
                     <li>إعادة السيارة مع كافة ملحقاتها ووثائقها في نهاية المدة.</li>
+                    <li>تموين السيارة بالزيوت و الوقود و تحمل نفقات الصيانة الدورية </li>
                 </ol>
             </div>
         </div>
