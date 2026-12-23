@@ -9,6 +9,86 @@
            ============================================================ */
         * { box-sizing: border-box; }
 
+           @media print {
+    /* إخفاء كل شيء خارج العقد */
+    body, html {
+        background: #fff !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        border: 0 !important;
+    }
+
+    /* إخفاء عناصر الواجهة */
+    #layout-mainmenu, #layout-sidenav, #layout-sidenav-2,
+    .control-toolbar, .control-breadcrumb, .breadcrumb,
+    .layout-topmenu, footer, .sidemenu, .hint-field,
+    .contract-toolbar, .form-buttons, .back-button,
+    .btn, a.btn, .dropdown, .btn-group,
+    #print_button, #reutrnpreview, .sigNav, #name_signature {
+        display: none !important;
+        visibility: hidden !important;
+    }
+
+    .contract-preview-container {
+        background: #fff !important;
+        padding: 0 !important;
+        min-height: 0 !important;
+    }
+
+    .contract-stage {
+        padding: 0 !important;
+        overflow: visible !important;
+    }
+
+    /* الورقة بحجم A4 بدون transform */
+    .contract-paper {
+        width: 100% !important;
+        min-height: 0 !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        box-shadow: none !important;
+        transform: none !important;
+        background: #fff !important;
+        page-break-inside: auto;
+    }
+
+    .contract-wrapper {
+        box-shadow: none !important;
+        padding: 0 !important;
+        background: #fff !important;
+        border-radius: 0 !important;
+        max-width: 100% !important;
+        margin: 0 !important;
+    }
+
+    /* إظهار خلفية العقد (الشعار) عند الطباعة */
+    .contract-background-image {
+        display: block !important;
+        position: fixed !important;
+        top: 50% !important;
+        left: 50% !important;
+        transform: translate(-50%, -50%) !important;
+        width: 60% !important;
+        opacity: 0.06 !important;
+        z-index: 0 !important;
+        pointer-events: none !important;
+    }
+
+    /* ضبط حجم الخط ليتناسب مع صفحة واحدة */
+    body { zoom: 78%; }
+
+    /* منع كسر العناصر الصغيرة */
+    h1, h2, h3, h4, table, tr, td, .form-group {
+        page-break-inside: avoid !important;
+    }
+
+    @page {
+        size: A4 portrait;
+        margin: 8mm;
+        background: none !important;
+    }
+}
+
         body {
             font-family: 'Tahoma', 'Arial', sans-serif;
             background: #eef2f7;
