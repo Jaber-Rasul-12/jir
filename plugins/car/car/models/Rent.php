@@ -104,8 +104,8 @@ public function getContractHtml()
     $carChassis      = $car ? $car->chassis_number : '...........................';
     $carFuel         = $car ? trans('car.car::lang.model.car.' . $car->fuel_type) : '...........................';
 
-    $startDate        = $formatDate($this->start_date, 'Y-m-d H:i');
-    $endDate          = $formatDate($this->end_date, 'Y-m-d H:i');
+    $startDate        = $formatDate($this->start_date, 'Y-m-d');
+    $endDate          = $formatDate($this->end_date, 'Y-m-d');
     $rentDuration     = $this->watch_price ?? 0;
     $rentPrice        = $this->watch_price ?? 0;
     $rentAllowance    = $this->rent_allowance ?? 0;
