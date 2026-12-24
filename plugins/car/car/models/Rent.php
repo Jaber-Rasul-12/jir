@@ -96,7 +96,7 @@ public function getContractHtml()
     $tenantLicenseDate = $tenant ? $formatDate($tenant->date_of_drivers_license, 'Y-m-d') : '...........................';
     $tenantLicenseExpiry = $tenant ? $formatDate($tenant->valid_for_the_end, 'Y-m-d') : '...........................';
 
-    $carLicensePlate = $car ? $car->license_plate_number : '...........................';
+    $carLicensePlate = $car ? $car->license_plate_number_new : '...........................';
     $carType         = $car ? $car->type : '...........................';
     $carBrand        = $car && $car->brand ? $car->brand->name : '...........................';
     $carModel        = $car && $car->model ? $car->model->name : '...........................';
@@ -162,7 +162,7 @@ public function getContractHtml()
         <!-- المقدمة -->
         <div style="margin-bottom:8px; padding:6px 10px; background:#fdfaf0; border:1px solid #f1c40f; border-radius:6px; font-size:11.5px; line-height:1.7; text-align:justify;">
             <strong style="color:#8e44ad;">مقدمة:</strong>
-            لما كان الفريق الأول يملك السيارة المبينة أوصافها ويرغب بتأجيرها للاستعمال ضمن الجمهورية العربية السورية،
+            لما كان الفريق الأول يملك السيارة المبينة أوصافها ويرغب بتأجيرها للاستعمال ضمن سوريا
             ولما كان الفريق الثاني يرغب باستئجارها، فقد اتفق الفريقان وهما بكامل الأهلية على ما يلي:
         </div>
 
