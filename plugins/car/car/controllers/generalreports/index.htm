@@ -1,0 +1,1293 @@
+
+
+
+<?= $this->extend('Backend\Models\Brand') ?> <!-- أو template العادي -->
+
+<!-- ملاحظة: إذا كنت تستخدم layout عادي، استخدم: -->
+<!-- <?= $this->extend('Backend\Behaviors\FormController') ?> -->
+
+<div class="rpt-app">
+
+    <!-- Header -->
+    <header class="rpt-header">
+        <div class="rpt-header-left">
+            <div class="rpt-header-icon"><i class="icon icon-chart-pie"></i></div>
+            <div>
+                <h1>التقارير الموحّدة</h1>
+                <p>عرض موحّد لجميع المشاريع — محطة الوقود، الخياطة، الطباعة، الإنشاءات</p>
+            </div>
+        </div>
+        <div class="rpt-header-actions">
+            <button class="rpt-btn rpt-btn-accent" onclick="generalReports.printReport()">
+                <i class="icon icon-print"></i><span>طباعة التقرير الموحد</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- Filters -->
+    <section class="rpt-filters">
+        <div class="rpt-filter">
+            <label>نوع التقرير</label>
+            <select id="reportType" class="rpt-input">
+                <option value="daily">يومي</option>
+                <option value="monthly" selected>شهري</option>
+                <option value="yearly">سنوي</option>
+                <option value="custom">مخصص</option>
+            </select>
+        </div>
+
+        <div class="rpt-filter" id="dateControl" style="display:none;">
+            <label>التاريخ</label>
+            <input type="date" id="reportDate" class="rpt-input" value="<?= $today ?>">
+        </div>
+
+        <div class="rpt-filter" id="monthControl">
+            <label>الشهر</label>
+            <input type="month" id="reportMonth" class="rpt-input" value="<?= $currentMonth ?>">
+        </div>
+
+        <div class="rpt-filter" id="yearControl" style="display:none;">
+            <label>السنة</label>
+            <input type="number" id="reportYear" class="rpt-input" value="<?= $currentYear ?>" min="2020" max="<?= $currentYear ?>">
+        </div>
+
+        <div class="rpt-filter rpt-filter-wide" id="customDateControl" style="display:none;">
+            <label>الفترة</label>
+            <div class="rpt-range">
+                <input type="date" id="startDate" class="rpt-input" value="<?= $firstOfMonth ?>">
+                <span>→</span>
+                <input type="date" id="endDate" class="rpt-input" value="<?= $today ?>">
+            </div>
+        </div>
+
+        <div class="rpt-filter">
+            <label>سعر الصرف (1 USD = ? SYP)</label>
+            <input type="number" id="exchangeRate" class="rpt-input" value="<?= $defaultRate ?>" min="1" step="100">
+        </div>
+
+        <div class="rpt-filter rpt-filter-btn">
+            <button class="rpt-btn rpt-btn-primary" id="generateReportBtn">
+                <i class="icon icon-bolt"></i><span>تحديث</span>
+            </button>
+        </div>
+    </section>
+
+    <!-- Error box -->
+    <div id="errorBox" style="display:none;"></div>
+
+    <!-- Unified Summary -->
+    <section class="rpt-unified" id="unifiedPanel">
+        <div class="rpt-loading">
+            <div class="spinner"></div>
+            <div>جاري تحميل البيانات...</div>
+        </div>
+    </section>
+
+    <!-- Tabs -->
+    <div class="rpt-tabs" id="tabsBar"></div>
+
+    <!-- Tab panels -->
+    <div class="rpt-tab-panel active" id="tab-station"></div>
+    <div class="rpt-tab-panel" id="tab-sewing"></div>
+    <div class="rpt-tab-panel" id="tab-printer"></div>
+    <div class="rpt-tab-panel" id="tab-constructions"></div>
+
+</div>
+
+<!-- Print modal -->
+<div class="rpt-print-modal" id="printModal">
+    <div class="rpt-print-box">
+        <div class="rpt-print-bar">
+            <h3><i class="icon icon-file-invoice"></i> معاينة التقرير الموحّد</h3>
+            <div class="rpt-print-btns">
+                <button class="rpt-btn rpt-btn-primary" onclick="window.print()">
+                    <i class="icon icon-print"></i> طباعة
+                </button>
+                <button class="rpt-btn rpt-btn-ghost" onclick="generalReports.closePrint()">
+                    <i class="icon icon-times"></i> إغلاق
+                </button>
+            </div>
+        </div>
+        <div class="rpt-print-body" id="printBody"></div>
+    </div>
+</div>
+<script>
+    /**
+ * General Reports — Unified System
+ * يعرض 4 مشاريع (station, sewing, printer, constructions) في تصميم واحد
+ */
+$(document).ready(function () {
+
+    'use strict';
+
+    window.generalReports = {
+
+        currentData: null,
+        activeTab: 'station',
+
+        init: function () {
+            this.bindEvents();
+            this.toggleControls($('#reportType').val() || 'monthly');
+            this.generateReport();
+        },
+
+        bindEvents: function () {
+            var self = this;
+
+            $('#reportType').on('change', function () {
+                self.toggleControls($(this).val());
+            });
+
+            $('#generateReportBtn').on('click', function () {
+                self.generateReport();
+            });
+
+            // تبويبات
+            $(document).on('click', '.rpt-tab', function () {
+                var tab = $(this).data('tab');
+                self.switchTab(tab);
+            });
+
+            // Enter key
+            $('#reportType, #reportDate, #reportMonth, #reportYear, #startDate, #endDate, #exchangeRate')
+                .on('keypress', function (e) {
+                    if (e.key === 'Enter') {
+                        e.preventDefault();
+                        $('#generateReportBtn').click();
+                    }
+                });
+
+            // Print modal
+            $('#printModal').on('click', function (e) {
+                if (e.target === this) self.closePrint();
+            });
+
+            $(document).on('keydown', function (e) {
+                if (e.key === 'Escape' && $('#printModal').hasClass('active')) {
+                    self.closePrint();
+                }
+            });
+        },
+
+        // ============================================================
+        //  تبديل عناصر التحكم
+        // ============================================================
+        toggleControls: function (type) {
+            $('#dateControl, #monthControl, #yearControl, #customDateControl').hide();
+            switch (type) {
+                case 'daily':   $('#dateControl').show();       break;
+                case 'monthly': $('#monthControl').show();      break;
+                case 'yearly':  $('#yearControl').show();       break;
+                case 'custom':  $('#customDateControl').show(); break;
+            }
+        },
+
+        // ============================================================
+        //  جلب التقرير الموحد
+        // ============================================================
+        generateReport: function () {
+            var self = this;
+            var type = $('#reportType').val();
+
+            var data = {
+                type: type,
+                rate: $('#exchangeRate').val() || 15000
+            };
+
+            switch (type) {
+                case 'daily':   data.date       = $('#reportDate').val(); break;
+                case 'monthly': data.month      = $('#reportMonth').val(); break;
+                case 'yearly':  data.year       = $('#reportYear').val(); break;
+                case 'custom':  data.start_date = $('#startDate').val();
+                                data.end_date   = $('#endDate').val(); break;
+            }
+
+            var btn = $('#generateReportBtn');
+            btn.html('<i class="icon icon-spinner icon-pulse"></i> جاري التحميل...').prop('disabled', true);
+
+            // عرض حالة الانتظار
+            $('#unifiedPanel').html(
+                '<div class="rpt-loading"><div class="spinner"></div>' +
+                '<div>جاري جلب البيانات من جميع المشاريع...</div></div>'
+            );
+
+            $.request('onGetUnifiedReport', {
+                data: data,
+                success: function (response) {
+                    if (response && response.success) {
+                        self.currentData = response.data;
+                        self.renderAll(response.data);
+                    } else {
+                        self.showError((response && response.message) || 'حدث خطأ');
+                    }
+                },
+                error: function (xhr) {
+                    var msg = 'حدث خطأ في الاتصال بالخادم';
+                    if (xhr && xhr.responseJSON && xhr.responseJSON.message) {
+                        msg = xhr.responseJSON.message;
+                    }
+                    self.showError(msg);
+                },
+                complete: function () {
+                    btn.html('<i class="icon icon-bolt"></i> تحديث').prop('disabled', false);
+                }
+            });
+        },
+
+        // ============================================================
+        //  عرض كل شيء
+        // ============================================================
+        renderAll: function (data) {
+            this.renderUnifiedSummary(data);
+            this.renderTabs(data);
+            this.renderStation(data.station, data.rate);
+            this.renderSewing(data.sewing);
+            this.renderPrinter(data.printer);
+            this.renderConstructions(data.constructions);
+
+            // التبويب الافتراضي
+            this.switchTab(this.activeTab || 'station');
+
+            // الأخطاء
+            if (data.errors && data.errors.length > 0) {
+                var errHtml = '<div class="rpt-error"><i class="icon icon-exclamation-triangle"></i><div>' +
+                    '<strong>تنبيه — بعض المشاريع فشلت:</strong><br>' +
+                    data.errors.map(function (e) {
+                        return '• ' + e.project + ': ' + e.message;
+                    }).join('<br>') +
+                    '</div></div>';
+                $('#errorBox').html(errHtml).show();
+            } else {
+                $('#errorBox').hide();
+            }
+        },
+
+        // ============================================================
+        //  الملخص الموحد
+        // ============================================================
+        renderUnifiedSummary: function (data) {
+            var rate = parseFloat(data.rate) || 15000;
+
+            var stSalesUsd  = this.num(this.pick(data.station, 'data.incoming_money.total_sales_raw')) / rate;
+            var stProfitUsd = this.num(this.pick(data.station, 'data.final_profit.net_profit_raw')) / rate;
+
+            var swSales  = this.num(this.pick(data.sewing, 'data.summary.total_sales_raw'));
+            var swProfit = this.num(this.pick(data.sewing, 'data.summary.net_profit_raw'));
+
+            var prSales  = this.num(this.pick(data.printer, 'data.summary.total_sales_raw'));
+            var prProfit = this.num(this.pick(data.printer, 'data.summary.net_profit_raw'));
+
+            var coSales  = this.num(this.pick(data.constructions, 'data.summary.total_receiving_raw'));
+            var coProfit = this.num(this.pick(data.constructions, 'data.summary.my_final_profit_raw'));
+
+            var totalSalesUsd  = stSalesUsd + swSales + prSales + coSales;
+            var totalProfitUsd = stProfitUsd + swProfit + prProfit + coProfit;
+            var totalSalesSyp  = totalSalesUsd * rate;
+            var totalProfitSyp = totalProfitUsd * rate;
+
+            var html =
+                '<div class="rpt-unified-head">' +
+                    '<h2><i class="icon icon-globe"></i> الملخص الموحّد — جميع المشاريع</h2>' +
+                    '<span class="rpt-unified-rate">1 USD = ' + rate.toLocaleString() + ' SYP</span>' +
+                '</div>' +
+                '<div class="rpt-unified-grid">' +
+                    '<div class="rpt-unified-item">' +
+                        '<div class="lbl">إجمالي المبيعات (USD)</div>' +
+                        '<div class="val">$' + this.fmt(totalSalesUsd) + '</div>' +
+                        '<div class="sub">يعادل ' + this.fmt(totalSalesSyp) + ' ل.س</div>' +
+                    '</div>' +
+                    '<div class="rpt-unified-item">' +
+                        '<div class="lbl">إجمالي الأرباح الصافية (USD)</div>' +
+                        '<div class="val">' + (totalProfitUsd >= 0 ? '' : '-') + '$' + this.fmt(Math.abs(totalProfitUsd)) + '</div>' +
+                        '<div class="sub">يعادل ' + this.fmt(Math.abs(totalProfitSyp)) + ' ل.س</div>' +
+                    '</div>' +
+                    '<div class="rpt-unified-item">' +
+                        '<div class="lbl">محطة الوقود (SYP)</div>' +
+                        '<div class="val">' + this.fmt(stSalesUsd * rate) + ' ل.س</div>' +
+                        '<div class="sub">ربح: ' + this.fmt(stProfitUsd * rate) + ' ل.س</div>' +
+                    '</div>' +
+                    '<div class="rpt-unified-item">' +
+                        '<div class="lbl">الخياطة (USD)</div>' +
+                        '<div class="val">$' + this.fmt(swSales) + '</div>' +
+                        '<div class="sub">ربح: $' + this.fmt(swProfit) + '</div>' +
+                    '</div>' +
+                    '<div class="rpt-unified-item">' +
+                        '<div class="lbl">الطباعة (USD)</div>' +
+                        '<div class="val">$' + this.fmt(prSales) + '</div>' +
+                        '<div class="sub">ربح: $' + this.fmt(prProfit) + '</div>' +
+                    '</div>' +
+                    '<div class="rpt-unified-item">' +
+                        '<div class="lbl">الإنشاءات (USD)</div>' +
+                        '<div class="val">$' + this.fmt(coSales) + '</div>' +
+                        '<div class="sub">ربح: $' + this.fmt(coProfit) + '</div>' +
+                    '</div>' +
+                '</div>';
+
+            $('#unifiedPanel').html(html);
+        },
+
+        // ============================================================
+        //  التبويبات
+        // ============================================================
+        renderTabs: function (data) {
+            var self = this;
+            var tabs = [
+                { key: 'station',       label: 'محطة الوقود',  icon: 'icon-gas-pump' },
+                { key: 'sewing',        label: 'الخياطة',     icon: 'icon-cut' },
+                { key: 'printer',       label: 'الطباعة',     icon: 'icon-print' },
+                { key: 'constructions', label: 'الإنشاءات',   icon: 'icon-building' },
+            ];
+
+            var html = '';
+            $.each(tabs, function (i, t) {
+                var res = data[t.key];
+                var err = !res || !res.success;
+                var badge = err
+                    ? '<span class="tab-badge" style="background:#fee2e2;color:#dc2626">خطأ</span>'
+                    : '';
+
+                html +=
+                    '<button class="rpt-tab ' + (err ? 'error' : '') + '" data-tab="' + t.key + '">' +
+                        '<i class="icon ' + t.icon + '"></i>' +
+                        '<span>' + t.label + '</span>' +
+                        badge +
+                    '</button>';
+            });
+
+            $('#tabsBar').html(html);
+        },
+
+        switchTab: function (tab) {
+            this.activeTab = tab;
+            $('.rpt-tab').removeClass('active');
+            $('.rpt-tab[data-tab="' + tab + '"]').addClass('active');
+            $('.rpt-tab-panel').removeClass('active');
+            $('#tab-' + tab).addClass('active');
+        },
+
+        // ============================================================
+        //  Station
+        // ============================================================
+        renderStation: function (res, rate) {
+            var el = $('#tab-station');
+            if (!res || !res.success) {
+                el.html('<div class="rpt-error"><i class="icon icon-exclamation-triangle"></i> ' +
+                    (res && res.message ? res.message : 'فشل الاتصال بالمشروع') + '</div>');
+                return;
+            }
+
+            var d = res.data;
+            var s = d.summary || {};
+            var im = d.incoming_money || {};
+            var ge = d.general_expenses || {};
+            var fp = d.final_profit || {};
+
+            var html = '';
+
+            // KPIs
+            html += '<div class="rpt-kpis">' +
+                '<div class="rpt-kpi"><div class="rpt-kpi-top"><span class="rpt-kpi-label">إجمالي المبيعات</span><span class="rpt-kpi-icon rpt-blue"><i class="icon icon-coins"></i></span></div><div class="rpt-kpi-value">' + (im.total_sales || '0.00') + '</div><div class="rpt-kpi-hint">ل.س</div></div>' +
+                '<div class="rpt-kpi"><div class="rpt-kpi-top"><span class="rpt-kpi-label">الكمية المباعة</span><span class="rpt-kpi-icon rpt-green"><i class="icon icon-cubes"></i></span></div><div class="rpt-kpi-value">' + (im.total_quantity || '0.00') + '</div><div class="rpt-kpi-hint">لتر</div></div>' +
+                '<div class="rpt-kpi"><div class="rpt-kpi-top"><span class="rpt-kpi-label">عدد العمليات</span><span class="rpt-kpi-icon rpt-amber"><i class="icon icon-receipt"></i></span></div><div class="rpt-kpi-value">' + (im.transactions || 0) + '</div><div class="rpt-kpi-hint">عملية</div></div>' +
+                '<div class="rpt-kpi"><div class="rpt-kpi-top"><span class="rpt-kpi-label">متوسط البيع</span><span class="rpt-kpi-icon rpt-red"><i class="icon icon-chart-line"></i></span></div><div class="rpt-kpi-value">' + (im.average_sale || '0.00') + '</div><div class="rpt-kpi-hint">ل.س</div></div>' +
+            '</div>';
+
+            // Profit KPIs
+            html += '<div class="rpt-kpis">' +
+                '<div class="rpt-kpi"><div class="rpt-kpi-top"><span class="rpt-kpi-label">تكلفة البضاعة</span><span class="rpt-kpi-icon rpt-rose"><i class="icon icon-shopping-bag"></i></span></div><div class="rpt-kpi-value">' + (ge.cost_of_goods || '0.00') + '</div><div class="rpt-kpi-hint">ل.س</div></div>' +
+                '<div class="rpt-kpi"><div class="rpt-kpi-top"><span class="rpt-kpi-label">المشتريات</span><span class="rpt-kpi-icon rpt-orange"><i class="icon icon-shopping-cart"></i></span></div><div class="rpt-kpi-value">' + (ge.purchases || '0.00') + '</div><div class="rpt-kpi-hint">ل.س</div></div>' +
+                '<div class="rpt-kpi"><div class="rpt-kpi-top"><span class="rpt-kpi-label">الرواتب</span><span class="rpt-kpi-icon rpt-indigo"><i class="icon icon-users"></i></span></div><div class="rpt-kpi-value">' + (ge.salaries || '0.00') + '</div><div class="rpt-kpi-hint">ل.س</div></div>' +
+                '<div class="rpt-kpi" style="background:linear-gradient(135deg,#ecfdf5,#d1fae5);border-right:4px solid #059669;"><div class="rpt-kpi-top"><span class="rpt-kpi-label">صافي الربح النهائي</span><span class="rpt-kpi-icon rpt-emerald"><i class="icon icon-trophy"></i></span></div><div class="rpt-kpi-value" style="color:#047857">' + (fp.net_profit || '0.00') + '</div><div class="rpt-kpi-hint">ل.س — بعد خصم كل المصروفات</div></div>' +
+            '</div>';
+
+            // Ledger table — purchases
+            if (d.purchases_details && d.purchases_details.length > 0) {
+                html += '<div class="rpt-card">' +
+                    '<div class="rpt-card-head"><h3><i class="icon icon-list-ul"></i> سجل المشتريات</h3><span class="rpt-pill">' + d.purchases_details.length + ' سجل</span></div>' +
+                    '<div class="rpt-table-wrap"><table class="rpt-table"><thead><tr>' +
+                        '<th>#</th><th>المادة</th><th>المورد</th><th>الكمية</th><th>سعر الوحدة</th><th>الإجمالي</th><th>التاريخ</th>' +
+                    '</tr></thead><tbody>';
+                $.each(d.purchases_details, function (i, r) {
+                    html += '<tr>' +
+                        '<td>' + (i + 1) + '</td>' +
+                        '<td>' + generalReports.esc(r.material) + '</td>' +
+                        '<td>' + generalReports.esc(r.supplier) + '</td>' +
+                        '<td>' + r.quantity + '</td>' +
+                        '<td>' + r.unit_price + '</td>' +
+                        '<td class="rpt-pos">' + r.total_price + '</td>' +
+                        '<td>' + generalReports.esc(r.purchase_date) + '</td>' +
+                    '</tr>';
+                });
+                html += '</tbody></table></div></div>';
+            }
+
+            // Ledger table — salaries
+            if (d.salaries_details && d.salaries_details.length > 0) {
+                html += '<div class="rpt-card">' +
+                    '<div class="rpt-card-head"><h3><i class="icon icon-users"></i> سجل الرواتب</h3><span class="rpt-pill">' + d.salaries_details.length + ' موظف</span></div>' +
+                    '<div class="rpt-table-wrap"><table class="rpt-table"><thead><tr>' +
+                        '<th>#</th><th>الموظف</th><th>الراتب الأساسي</th><th>الخصومات</th><th>المكافآت</th><th>الصافي</th><th>المركز</th>' +
+                    '</tr></thead><tbody>';
+                $.each(d.salaries_details, function (i, r) {
+                    html += '<tr>' +
+                        '<td>' + (i + 1) + '</td>' +
+                        '<td>' + generalReports.esc(r.employee) + '</td>' +
+                        '<td>' + r.basic_salary + '</td>' +
+                        '<td class="rpt-neg">' + r.deductions + '</td>' +
+                        '<td class="rpt-pos">' + r.rewards + '</td>' +
+                        '<td class="rpt-pos"><strong>' + r.net_salary + '</strong></td>' +
+                        '<td>' + generalReports.esc(r.center) + '</td>' +
+                    '</tr>';
+                });
+                html += '</tbody></table></div></div>';
+            }
+
+            el.html(html);
+        },
+
+        // ============================================================
+        //  Sewing
+        // ============================================================
+        renderSewing: function (res) {
+            var el = $('#tab-sewing');
+            if (!res || !res.success) {
+                el.html('<div class="rpt-error"><i class="icon icon-exclamation-triangle"></i> ' +
+                    (res && res.message ? res.message : 'فشل الاتصال بالمشروع') + '</div>');
+                return;
+            }
+
+            var d = res.data;
+            var s = d.summary || {};
+
+            var html = '';
+
+            // KPIs
+            html += '<div class="rpt-kpis">' +
+                '<div class="rpt-kpi"><div class="rpt-kpi-top"><span class="rpt-kpi-label">إجمالي المبيعات</span><span class="rpt-kpi-icon rpt-blue"><i class="icon icon-coins"></i></span></div><div class="rpt-kpi-value">$' + (s.total_sales || '0.00') + '</div><div class="rpt-kpi-hint">USD</div></div>' +
+                '<div class="rpt-kpi"><div class="rpt-kpi-top"><span class="rpt-kpi-label">تكلفة الإنتاج</span><span class="rpt-kpi-icon rpt-rose"><i class="icon icon-shopping-bag"></i></span></div><div class="rpt-kpi-value">$' + (s.total_costs || '0.00') + '</div><div class="rpt-kpi-hint">USD</div></div>' +
+                '<div class="rpt-kpi"><div class="rpt-kpi-top"><span class="rpt-kpi-label">المشتريات</span><span class="rpt-kpi-icon rpt-orange"><i class="icon icon-shopping-cart"></i></span></div><div class="rpt-kpi-value">$' + (s.total_purchases || '0.00') + '</div><div class="rpt-kpi-hint">USD</div></div>' +
+                '<div class="rpt-kpi"><div class="rpt-kpi-top"><span class="rpt-kpi-label">المصاريف</span><span class="rpt-kpi-icon rpt-red"><i class="icon icon-wallet"></i></span></div><div class="rpt-kpi-value">$' + (s.total_expenses || '0.00') + '</div><div class="rpt-kpi-hint">USD</div></div>' +
+            '</div>';
+
+            html += '<div class="rpt-kpis">' +
+                '<div class="rpt-kpi"><div class="rpt-kpi-top"><span class="rpt-kpi-label">الرواتب</span><span class="rpt-kpi-icon rpt-indigo"><i class="icon icon-users"></i></span></div><div class="rpt-kpi-value">$' + (s.total_salaries || '0.00') + '</div><div class="rpt-kpi-hint">USD</div></div>' +
+                '<div class="rpt-kpi" style="background:linear-gradient(135deg,#ecfdf5,#d1fae5);border-right:4px solid #059669;"><div class="rpt-kpi-top"><span class="rpt-kpi-label">صافي الربح</span><span class="rpt-kpi-icon rpt-emerald"><i class="icon icon-trophy"></i></span></div><div class="rpt-kpi-value" style="color:#047857">$' + (s.net_profit || '0.00') + '</div><div class="rpt-kpi-hint">USD</div></div>' +
+                '<div class="rpt-kpi"><div class="rpt-kpi-top"><span class="rpt-kpi-label">حصة رئيس الورشة (25%)</span><span class="rpt-kpi-icon rpt-violet"><i class="icon icon-percent"></i></span></div><div class="rpt-kpi-value">$' + (s.manager_share || '0.00') + '</div><div class="rpt-kpi-hint">USD</div></div>' +
+                '<div class="rpt-kpi" style="background:linear-gradient(135deg,#eff6ff,#dbeafe);border-right:4px solid #3b82f6;"><div class="rpt-kpi-top"><span class="rpt-kpi-label">الربح بعد حصة رئيس الورشة</span><span class="rpt-kpi-icon rpt-blue"><i class="icon icon-star"></i></span></div><div class="rpt-kpi-value" style="color:#1e40af">$' + (s.net_after_manager || '0.00') + '</div><div class="rpt-kpi-hint">USD</div></div>' +
+            '</div>';
+
+            // Ledger table — orders
+            if (d.orders && d.orders.length > 0) {
+                html += '<div class="rpt-card">' +
+                    '<div class="rpt-card-head"><h3><i class="icon icon-list-ul"></i> سجل الطلبات</h3><span class="rpt-pill">' + d.orders.length + ' طلب</span></div>' +
+                    '<div class="rpt-table-wrap"><table class="rpt-table"><thead><tr>' +
+                        '<th>#</th><th>العميل</th><th>الموديل</th><th>الكمية</th><th>سعر البيع</th><th>التكلفة</th><th>المدفوع</th><th>المتبقي</th><th>التاريخ</th>' +
+                    '</tr></thead><tbody>';
+                $.each(d.orders, function (i, r) {
+                    html += '<tr>' +
+                        '<td>' + (i + 1) + '</td>' +
+                        '<td>' + generalReports.esc(r.customer) + '</td>' +
+                        '<td>' + generalReports.esc(r.model) + '</td>' +
+                        '<td>' + r.quantity + '</td>' +
+                        '<td class="rpt-pos">' + r.selling_price + '</td>' +
+                        '<td>' + r.cost_price + '</td>' +
+                        '<td>' + r.total_paid + '</td>' +
+                        '<td class="rpt-neg">' + r.remaining + '</td>' +
+                        '<td>' + generalReports.esc(r.date) + '</td>' +
+                    '</tr>';
+                });
+                html += '</tbody></table></div></div>';
+            }
+
+            el.html(html);
+        },
+
+        // ============================================================
+        //  Printer
+        // ============================================================
+        renderPrinter: function (res) {
+            var el = $('#tab-printer');
+            if (!res || !res.success) {
+                el.html('<div class="rpt-error"><i class="icon icon-exclamation-triangle"></i> ' +
+                    (res && res.message ? res.message : 'فشل الاتصال بالمشروع') + '</div>');
+                return;
+            }
+
+            var d = res.data;
+            var s = d.summary || {};
+
+            var html = '';
+
+            html += '<div class="rpt-kpis">' +
+                '<div class="rpt-kpi"><div class="rpt-kpi-top"><span class="rpt-kpi-label">إجمالي المبيعات</span><span class="rpt-kpi-icon rpt-blue"><i class="icon icon-coins"></i></span></div><div class="rpt-kpi-value">$' + (s.total_sales || '0.00') + '</div><div class="rpt-kpi-hint">USD</div></div>' +
+                '<div class="rpt-kpi"><div class="rpt-kpi-top"><span class="rpt-kpi-label">التكاليف</span><span class="rpt-kpi-icon rpt-rose"><i class="icon icon-shopping-bag"></i></span></div><div class="rpt-kpi-value">$' + (s.total_costs || '0.00') + '</div><div class="rpt-kpi-hint">USD</div></div>' +
+                '<div class="rpt-kpi"><div class="rpt-kpi-top"><span class="rpt-kpi-label">الهدر</span><span class="rpt-kpi-icon rpt-red"><i class="icon icon-trash"></i></span></div><div class="rpt-kpi-value">$' + (s.total_wastes || '0.00') + '</div><div class="rpt-kpi-hint">USD</div></div>' +
+                '<div class="rpt-kpi"><div class="rpt-kpi-top"><span class="rpt-kpi-label">مواد خام</span><span class="rpt-kpi-icon rpt-orange"><i class="icon icon-boxes-stacked"></i></span></div><div class="rpt-kpi-value">$' + (s.total_raw || '0.00') + '</div><div class="rpt-kpi-hint">USD</div></div>' +
+            '</div>';
+
+            html += '<div class="rpt-kpis">' +
+                '<div class="rpt-kpi"><div class="rpt-kpi-top"><span class="rpt-kpi-label">المصاريف العامة</span><span class="rpt-kpi-icon rpt-red"><i class="icon icon-wallet"></i></span></div><div class="rpt-kpi-value">$' + (s.total_expenses || '0.00') + '</div><div class="rpt-kpi-hint">USD</div></div>' +
+                '<div class="rpt-kpi"><div class="rpt-kpi-top"><span class="rpt-kpi-label">الرواتب</span><span class="rpt-kpi-icon rpt-indigo"><i class="icon icon-users"></i></span></div><div class="rpt-kpi-value">$' + (s.total_salaries || '0.00') + '</div><div class="rpt-kpi-hint">USD</div></div>' +
+                '<div class="rpt-kpi" style="background:linear-gradient(135deg,#ecfdf5,#d1fae5);border-right:4px solid #059669;"><div class="rpt-kpi-top"><span class="rpt-kpi-label">صافي الربح</span><span class="rpt-kpi-icon rpt-emerald"><i class="icon icon-trophy"></i></span></div><div class="rpt-kpi-value" style="color:#047857">$' + (s.net_profit || '0.00') + '</div><div class="rpt-kpi-hint">USD</div></div>' +
+                '<div class="rpt-kpi"><div class="rpt-kpi-top"><span class="rpt-kpi-label">المتبقي على العملاء</span><span class="rpt-kpi-icon rpt-amber"><i class="icon icon-hand-holding-usd"></i></span></div><div class="rpt-kpi-value">$' + (s.total_remaining || '0.00') + '</div><div class="rpt-kpi-hint">USD</div></div>' +
+            '</div>';
+
+            // Ledger — orders
+            if (d.orders && d.orders.length > 0) {
+                html += '<div class="rpt-card">' +
+                    '<div class="rpt-card-head"><h3><i class="icon icon-list-ul"></i> سجل الطلبات</h3><span class="rpt-pill">' + d.orders.length + ' طلب</span></div>' +
+                    '<div class="rpt-table-wrap"><table class="rpt-table"><thead><tr>' +
+                        '<th>#</th><th>الطلب</th><th>العميل</th><th>الكمية</th><th>سعر البيع</th><th>التكلفة</th><th>المدفوع</th><th>المتبقي</th><th>التاريخ</th>' +
+                    '</tr></thead><tbody>';
+                $.each(d.orders, function (i, r) {
+                    html += '<tr>' +
+                        '<td>' + (i + 1) + '</td>' +
+                        '<td>' + generalReports.esc(r.name) + '</td>' +
+                        '<td>' + generalReports.esc(r.customer) + '</td>' +
+                        '<td>' + r.quantity + '</td>' +
+                        '<td class="rpt-pos">' + r.selling_price + '</td>' +
+                        '<td>' + r.total_cost + '</td>' +
+                        '<td>' + r.total_paid + '</td>' +
+                        '<td class="rpt-neg">' + r.remaining + '</td>' +
+                        '<td>' + generalReports.esc(r.date) + '</td>' +
+                    '</tr>';
+                });
+                html += '</tbody></table></div></div>';
+            }
+
+            // Ledger — customer balances
+            if (d.customer_balances && d.customer_balances.length > 0) {
+                html += '<div class="rpt-card">' +
+                    '<div class="rpt-card-head"><h3><i class="icon icon-users"></i> أرصدة العملاء</h3><span class="rpt-pill">' + d.customer_balances.length + ' عميل</span></div>' +
+                    '<div class="rpt-table-wrap"><table class="rpt-table"><thead><tr>' +
+                        '<th>#</th><th>العميل</th><th>عدد الطلبات</th><th>المبيعات</th><th>المدفوع</th><th>المتبقي</th>' +
+                    '</tr></thead><tbody>';
+                $.each(d.customer_balances, function (i, r) {
+                    html += '<tr>' +
+                        '<td>' + (i + 1) + '</td>' +
+                        '<td>' + generalReports.esc(r.customer) + '</td>' +
+                        '<td>' + r.orders_count + '</td>' +
+                        '<td>' + r.total_sales + '</td>' +
+                        '<td class="rpt-pos">' + r.total_paid + '</td>' +
+                        '<td class="rpt-neg">' + r.total_remaining + '</td>' +
+                    '</tr>';
+                });
+                html += '</tbody></table></div></div>';
+            }
+
+            el.html(html);
+        },
+
+        // ============================================================
+        //  Constructions
+        // ============================================================
+        renderConstructions: function (res) {
+            var el = $('#tab-constructions');
+            if (!res || !res.success) {
+                el.html('<div class="rpt-error"><i class="icon icon-exclamation-triangle"></i> ' +
+                    (res && res.message ? res.message : 'فشل الاتصال بالمشروع') + '</div>');
+                return;
+            }
+
+            var d = res.data;
+            var s = d.summary || {};
+
+            var html = '';
+
+            html += '<div class="rpt-kpis">' +
+                '<div class="rpt-kpi"><div class="rpt-kpi-top"><span class="rpt-kpi-label">إجمالي المقبوضات</span><span class="rpt-kpi-icon rpt-blue"><i class="icon icon-coins"></i></span></div><div class="rpt-kpi-value">$' + (s.total_receiving || '0.00') + '</div><div class="rpt-kpi-hint">USD</div></div>' +
+                '<div class="rpt-kpi"><div class="rpt-kpi-top"><span class="rpt-kpi-label">إجمالي المصروفات</span><span class="rpt-kpi-icon rpt-rose"><i class="icon icon-shopping-bag"></i></span></div><div class="rpt-kpi-value">$' + (s.total_spend || '0.00') + '</div><div class="rpt-kpi-hint">USD</div></div>' +
+                '<div class="rpt-kpi"><div class="rpt-kpi-top"><span class="rpt-kpi-label">صافي الربح</span><span class="rpt-kpi-icon rpt-emerald"><i class="icon icon-arrow-trend-up"></i></span></div><div class="rpt-kpi-value">$' + (s.net_profit || '0.00') + '</div><div class="rpt-kpi-hint">USD</div></div>' +
+                '<div class="rpt-kpi"><div class="rpt-kpi-top"><span class="rpt-kpi-label">حصة الشريك (' + (s.partner_pct || 50) + '%)</span><span class="rpt-kpi-icon rpt-violet"><i class="icon icon-percent"></i></span></div><div class="rpt-kpi-value">$' + (s.partner_share || '0.00') + '</div><div class="rpt-kpi-hint">USD</div></div>' +
+            '</div>';
+
+            html += '<div class="rpt-kpis">' +
+                '<div class="rpt-kpi" style="grid-column:span 2;background:linear-gradient(135deg,#ecfdf5,#d1fae5);border-right:4px solid #059669;"><div class="rpt-kpi-top"><span class="rpt-kpi-label">الفائدة النهائية لك</span><span class="rpt-kpi-icon rpt-emerald"><i class="icon icon-trophy"></i></span></div><div class="rpt-kpi-value" style="color:#047857">$' + (s.my_final_profit || '0.00') + '</div><div class="rpt-kpi-hint">' + (s.is_loss ? '⚠️ الفترة سجلت خسارة' : 'USD — بعد خصم حصة الشريك') + '</div></div>' +
+            '</div>';
+
+            // Ledger — receiving
+            if (d.receiving && d.receiving.length > 0) {
+                html += '<div class="rpt-card">' +
+                    '<div class="rpt-card-head"><h3><i class="icon icon-arrow-down"></i> سجل المقبوضات</h3><span class="rpt-pill">' + d.receiving.length + ' سجل</span></div>' +
+                    '<div class="rpt-table-wrap"><table class="rpt-table"><thead><tr>' +
+                        '<th>#</th><th>الاسم</th><th>النوع</th><th>المبلغ</th><th>التاريخ</th><th>ملاحظة</th>' +
+                    '</tr></thead><tbody>';
+                $.each(d.receiving, function (i, r) {
+                    html += '<tr>' +
+                        '<td>' + (i + 1) + '</td>' +
+                        '<td>' + generalReports.esc(r.name) + '</td>' +
+                        '<td><span class="rpt-badge rpt-badge-green">' + generalReports.esc(r.type_label || 'مقبوض') + '</span></td>' +
+                        '<td class="rpt-pos"><strong>$' + r.total_price + '</strong></td>' +
+                        '<td>' + generalReports.esc(r.purchase_date) + '</td>' +
+                        '<td>' + generalReports.esc(r.note) + '</td>' +
+                    '</tr>';
+                });
+                html += '</tbody></table></div></div>';
+            }
+
+            // Ledger — spend
+            if (d.spend && d.spend.length > 0) {
+                html += '<div class="rpt-card">' +
+                    '<div class="rpt-card-head"><h3><i class="icon icon-arrow-up"></i> سجل المصروفات</h3><span class="rpt-pill">' + d.spend.length + ' سجل</span></div>' +
+                    '<div class="rpt-table-wrap"><table class="rpt-table"><thead><tr>' +
+                        '<th>#</th><th>الاسم</th><th>النوع</th><th>المبلغ</th><th>التاريخ</th><th>ملاحظة</th>' +
+                    '</tr></thead><tbody>';
+                $.each(d.spend, function (i, r) {
+                    html += '<tr>' +
+                        '<td>' + (i + 1) + '</td>' +
+                        '<td>' + generalReports.esc(r.name) + '</td>' +
+                        '<td><span class="rpt-badge rpt-badge-red">' + generalReports.esc(r.type_label || 'مصروف') + '</span></td>' +
+                        '<td class="rpt-neg"><strong>$' + r.total_price + '</strong></td>' +
+                        '<td>' + generalReports.esc(r.purchase_date) + '</td>' +
+                        '<td>' + generalReports.esc(r.note) + '</td>' +
+                    '</tr>';
+                });
+                html += '</tbody></table></div></div>';
+            }
+
+            el.html(html);
+        },
+
+        // ============================================================
+        //  Print — unified report
+        // ============================================================
+        printReport: function () {
+            if (!this.currentData) {
+                alert('لا توجد بيانات للطباعة');
+                return;
+            }
+
+            var data = this.currentData;
+            var html = this.buildPrintDocument(data);
+
+            $('#printBody').html(html);
+            $('#printModal').addClass('active');
+        },
+
+        closePrint: function () {
+            $('#printModal').removeClass('active');
+        },
+
+        buildPrintDocument: function (data) {
+            var rate = parseFloat(data.rate) || 15000;
+            var period = data.period || {};
+            var now = new Date().toLocaleString('ar-SY');
+
+            // حساب الملخص الموحد
+            var stSalesUsd  = this.num(this.pick(data.station, 'data.incoming_money.total_sales_raw')) / rate;
+            var stProfitUsd = this.num(this.pick(data.station, 'data.final_profit.net_profit_raw')) / rate;
+            var swSales     = this.num(this.pick(data.sewing, 'data.summary.total_sales_raw'));
+            var swProfit    = this.num(this.pick(data.sewing, 'data.summary.net_profit_raw'));
+            var prSales     = this.num(this.pick(data.printer, 'data.summary.total_sales_raw'));
+            var prProfit    = this.num(this.pick(data.printer, 'data.summary.net_profit_raw'));
+            var coSales     = this.num(this.pick(data.constructions, 'data.summary.total_receiving_raw'));
+            var coProfit    = this.num(this.pick(data.constructions, 'data.summary.my_final_profit_raw'));
+
+            var totalSalesUsd  = stSalesUsd + swSales + prSales + coSales;
+            var totalProfitUsd = stProfitUsd + swProfit + prProfit + coProfit;
+
+            var html = '<div class="rpt-doc">';
+
+            // Head
+            html += '<div class="rpt-doc-head">' +
+                '<div class="rpt-doc-brand">' +
+                    '<div class="rpt-doc-logo"><i class="icon icon-chart-pie"></i></div>' +
+                    '<div>' +
+                        '<h2>التقرير الموحّد</h2>' +
+                        '<p>شركة جير — جميع المشاريع</p>' +
+                    '</div>' +
+                '</div>' +
+                '<div class="rpt-doc-meta">' +
+                    '<h3>' + generalReports.periodLabel(period) + '</h3>' +
+                    '<div class="rpt-doc-meta-row">' +
+                        '<span>من: ' + (period.start || '-') + '</span>' +
+                        '<span>إلى: ' + (period.end || '-') + '</span>' +
+                        '<span>سعر الصرف: 1 USD = ' + rate.toLocaleString() + ' SYP</span>' +
+                    '</div>' +
+                '</div>' +
+            '</div>';
+
+            // Unified summary
+            html += '<div class="rpt-doc-section">' +
+                '<div class="rpt-doc-title"><i class="icon icon-globe"></i> الملخص الموحّد</div>' +
+                '<div class="rpt-doc-kpis">' +
+                    '<div class="rpt-kpi-card kpi-info"><span class="kpi-lbl">إجمالي المبيعات (USD)</span><span class="kpi-val">$' + this.fmt(totalSalesUsd) + '</span></div>' +
+                    '<div class="rpt-kpi-card kpi-profit"><span class="kpi-lbl">صافي الأرباح (USD)</span><span class="kpi-val">$' + this.fmt(totalProfitUsd) + '</span></div>' +
+                    '<div class="rpt-kpi-card kpi-info"><span class="kpi-lbl">المبيعات (SYP)</span><span class="kpi-val">' + this.fmt(totalSalesUsd * rate) + ' ل.س</span></div>' +
+                    '<div class="rpt-kpi-card kpi-profit"><span class="kpi-lbl">الأرباح (SYP)</span><span class="kpi-val">' + this.fmt(totalProfitUsd * rate) + ' ل.س</span></div>' +
+                '</div>' +
+            '</div>';
+
+            // Station
+            html += this.buildPrintStation(data.station, rate);
+
+            // Sewing
+            html += this.buildPrintSewing(data.sewing);
+
+            // Printer
+            html += this.buildPrintPrinter(data.printer);
+
+            // Constructions
+            html += this.buildPrintConstructions(data.constructions);
+
+            // Foot
+            html += '<div class="rpt-doc-foot">' +
+                '<span>شركة جير — نظام التقارير الموحّد</span>' +
+                '<span>طُبع في: ' + now + '</span>' +
+            '</div>';
+
+            html += '</div>';
+            return html;
+        },
+
+        buildPrintStation: function (res, rate) {
+            if (!res || !res.success) return '';
+            var d = res.data;
+            var im = d.incoming_money || {};
+            var ge = d.general_expenses || {};
+            var fp = d.final_profit || {};
+
+            var html = '<div class="rpt-doc-section">' +
+                '<div class="rpt-doc-title"><i class="icon icon-gas-pump"></i> محطة الوقود (ل.س)</div>' +
+                '<div class="rpt-doc-kpis">' +
+                    '<div class="rpt-kpi-card kpi-info"><span class="kpi-lbl">المبيعات</span><span class="kpi-val">' + (im.total_sales || '0.00') + '</span></div>' +
+                    '<div class="rpt-kpi-card kpi-cost"><span class="kpi-lbl">تكلفة البضاعة</span><span class="kpi-val">' + (ge.cost_of_goods || '0.00') + '</span></div>' +
+                    '<div class="rpt-kpi-card kpi-cost"><span class="kpi-lbl">المصروفات</span><span class="kpi-val">' + (ge.total || '0.00') + '</span></div>' +
+                    '<div class="rpt-kpi-card kpi-profit"><span class="kpi-lbl">صافي الربح</span><span class="kpi-val">' + (fp.net_profit || '0.00') + '</span></div>' +
+                '</div>' +
+            '</div>';
+            return html;
+        },
+
+        buildPrintSewing: function (res) {
+            if (!res || !res.success) return '';
+            var s = (res.data && res.data.summary) || {};
+
+            var html = '<div class="rpt-doc-section">' +
+                '<div class="rpt-doc-title"><i class="icon icon-cut"></i> الخياطة (USD)</div>' +
+                '<div class="rpt-doc-kpis">' +
+                    '<div class="rpt-kpi-card kpi-info"><span class="kpi-lbl">المبيعات</span><span class="kpi-val">$' + (s.total_sales || '0.00') + '</span></div>' +
+                    '<div class="rpt-kpi-card kpi-cost"><span class="kpi-lbl">التكلفة</span><span class="kpi-val">$' + (s.total_costs || '0.00') + '</span></div>' +
+                    '<div class="rpt-kpi-card kpi-cost"><span class="kpi-lbl">المصروفات</span><span class="kpi-val">$' + (s.total_expenses || '0.00') + '</span></div>' +
+                    '<div class="rpt-kpi-card kpi-profit"><span class="kpi-lbl">صافي الربح</span><span class="kpi-val">$' + (s.net_profit || '0.00') + '</span></div>' +
+                '</div>' +
+            '</div>';
+            return html;
+        },
+
+        buildPrintPrinter: function (res) {
+            if (!res || !res.success) return '';
+            var s = (res.data && res.data.summary) || {};
+
+            var html = '<div class="rpt-doc-section">' +
+                '<div class="rpt-doc-title"><i class="icon icon-print"></i> الطباعة (USD)</div>' +
+                '<div class="rpt-doc-kpis">' +
+                    '<div class="rpt-kpi-card kpi-info"><span class="kpi-lbl">المبيعات</span><span class="kpi-val">$' + (s.total_sales || '0.00') + '</span></div>' +
+                    '<div class="rpt-kpi-card kpi-cost"><span class="kpi-lbl">التكلفة</span><span class="kpi-val">$' + (s.total_costs || '0.00') + '</span></div>' +
+                    '<div class="rpt-kpi-card kpi-cost"><span class="kpi-lbl">المصروفات</span><span class="kpi-val">$' + (s.total_expenses || '0.00') + '</span></div>' +
+                    '<div class="rpt-kpi-card kpi-profit"><span class="kpi-lbl">صافي الربح</span><span class="kpi-val">$' + (s.net_profit || '0.00') + '</span></div>' +
+                '</div>' +
+            '</div>';
+            return html;
+        },
+
+        buildPrintConstructions: function (res) {
+            if (!res || !res.success) return '';
+            var s = (res.data && res.data.summary) || {};
+
+            var html = '<div class="rpt-doc-section">' +
+                '<div class="rpt-doc-title"><i class="icon icon-building"></i> الإنشاءات (USD)</div>' +
+                '<div class="rpt-doc-kpis">' +
+                    '<div class="rpt-kpi-card kpi-info"><span class="kpi-lbl">المقبوضات</span><span class="kpi-val">$' + (s.total_receiving || '0.00') + '</span></div>' +
+                    '<div class="rpt-kpi-card kpi-cost"><span class="kpi-lbl">المصروفات</span><span class="kpi-val">$' + (s.total_spend || '0.00') + '</span></div>' +
+                    '<div class="rpt-kpi-card kpi-info"><span class="kpi-lbl">حصة الشريك</span><span class="kpi-val">$' + (s.partner_share || '0.00') + '</span></div>' +
+                    '<div class="rpt-kpi-card kpi-profit"><span class="kpi-lbl">الفائدة النهائية</span><span class="kpi-val">$' + (s.my_final_profit || '0.00') + '</span></div>' +
+                '</div>' +
+            '</div>';
+            return html;
+        },
+
+        // ============================================================
+        //  Helpers
+        // ============================================================
+        periodLabel: function (period) {
+            var t = period.type || 'monthly';
+            var labels = { daily: 'تقرير يومي', monthly: 'تقرير شهري', yearly: 'تقرير سنوي', custom: 'فترة مخصصة' };
+            return labels[t] || 'تقرير';
+        },
+
+        pick: function (obj, path) {
+            if (!obj) return null;
+            try {
+                return path.split('.').reduce(function (o, k) {
+                    return (o === null || o === undefined) ? null : o[k];
+                }, obj);
+            } catch (e) {
+                return null;
+            }
+        },
+
+        num: function (v) {
+            if (v === null || v === undefined) return 0;
+            if (typeof v === 'number') return v;
+            return parseFloat(String(v).replace(/,/g, '')) || 0;
+        },
+
+        fmt: function (n) {
+            if (n === null || n === undefined || isNaN(n)) return '0.00';
+            return Number(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        },
+
+        esc: function (s) {
+            if (s === null || s === undefined) return '';
+            return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+        },
+
+        showError: function (msg) {
+            $('#unifiedPanel').html('<div class="rpt-error"><i class="icon icon-exclamation-triangle"></i> ' + msg + '</div>');
+        }
+    };
+
+    generalReports.init();
+});
+</script>
+<style>
+    /* ================================================================
+   General Reports — Unified Design (same as Statsion)
+   ================================================================ */
+:root {
+    --rpt-bg: #f5f7fb;
+    --rpt-surface: #ffffff;
+    --rpt-border: #e8ecf1;
+    --rpt-text: #101828;
+    --rpt-muted: #667085;
+    --rpt-primary: #6366f1;
+    --rpt-primary-dark: #4f46e5;
+    --rpt-green: #10b981;
+    --rpt-amber: #f59e0b;
+    --rpt-red: #ef4444;
+    --rpt-blue: #3b82f6;
+    --rpt-shadow: 0 1px 3px rgba(16,24,40,.06), 0 1px 2px rgba(16,24,40,.04);
+    --rpt-shadow-lg: 0 12px 32px rgba(16,24,40,.12);
+    --rpt-radius: 14px;
+    --rpt-radius-sm: 10px;
+}
+
+.rpt-app {
+    padding: 24px;
+    background: var(--rpt-bg);
+    min-height: calc(100vh - 60px);
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    color: var(--rpt-text);
+    direction: rtl;
+}
+
+/* Header */
+.rpt-header {
+    display: flex; justify-content: space-between; align-items: center;
+    margin-bottom: 24px; flex-wrap: wrap; gap: 16px;
+}
+.rpt-header-left { display: flex; align-items: center; gap: 14px; }
+.rpt-header-icon {
+    width: 52px; height: 52px; border-radius: 14px;
+    background: linear-gradient(135deg, var(--rpt-primary), #8b5cf6);
+    color: #fff; display: flex; align-items: center; justify-content: center;
+    font-size: 22px; box-shadow: 0 8px 20px rgba(99,102,241,.35);
+}
+.rpt-header h1 { margin: 0; font-size: 24px; font-weight: 700; letter-spacing: -.02em; }
+.rpt-header p { margin: 2px 0 0; font-size: 13px; color: var(--rpt-muted); }
+.rpt-header-actions { display: flex; gap: 10px; }
+
+/* Buttons */
+.rpt-btn {
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 10px 18px; border-radius: var(--rpt-radius-sm);
+    border: 1px solid transparent; font-size: 14px; font-weight: 600;
+    cursor: pointer; transition: all .18s ease; white-space: nowrap;
+}
+.rpt-btn-primary { background: var(--rpt-primary); color: #fff; box-shadow: 0 4px 14px rgba(99,102,241,.3); }
+.rpt-btn-primary:hover { background: var(--rpt-primary-dark); transform: translateY(-1px); }
+.rpt-btn-accent { background: #101828; color: #fff; }
+.rpt-btn-accent:hover { background: #000; transform: translateY(-1px); }
+.rpt-btn-ghost { background: #fff; color: var(--rpt-text); border-color: var(--rpt-border); }
+.rpt-btn-ghost:hover { background: #f9fafb; }
+.rpt-btn:disabled { opacity: .5; cursor: not-allowed; }
+
+/* Filters */
+.rpt-filters {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    gap: 14px;
+    background: var(--rpt-surface);
+    padding: 18px 20px;
+    border-radius: var(--rpt-radius);
+    border: 1px solid var(--rpt-border);
+    box-shadow: var(--rpt-shadow);
+    margin-bottom: 24px;
+    align-items: end;
+}
+.rpt-filter label {
+    display: block; font-size: 12px; font-weight: 600;
+    color: var(--rpt-muted); margin-bottom: 6px;
+    text-transform: uppercase; letter-spacing: .03em;
+}
+.rpt-input {
+    width: 100%; padding: 10px 12px;
+    background: #f9fafb; border: 1.5px solid var(--rpt-border);
+    border-radius: var(--rpt-radius-sm); font-size: 14px;
+    color: var(--rpt-text); transition: all .15s; font-family: inherit;
+}
+.rpt-input:focus {
+    outline: none; border-color: var(--rpt-primary);
+    background: #fff; box-shadow: 0 0 0 4px rgba(99,102,241,.1);
+}
+.rpt-range { display: flex; align-items: center; gap: 8px; }
+.rpt-range span { color: var(--rpt-muted); font-size: 12px; }
+.rpt-filter-btn { display: flex; align-items: end; }
+.rpt-filter-btn .rpt-btn { width: 100%; justify-content: center; }
+
+/* KPIs */
+.rpt-kpis {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 16px;
+    margin-bottom: 24px;
+}
+.rpt-kpi {
+    background: var(--rpt-surface);
+    border: 1px solid var(--rpt-border);
+    border-radius: var(--rpt-radius);
+    padding: 18px 20px;
+    box-shadow: var(--rpt-shadow);
+    transition: transform .2s, box-shadow .2s;
+    position: relative; overflow: hidden;
+}
+.rpt-kpi:hover { transform: translateY(-2px); box-shadow: var(--rpt-shadow-lg); }
+.rpt-kpi-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+.rpt-kpi-label { font-size: 13px; color: var(--rpt-muted); font-weight: 500; }
+.rpt-kpi-icon {
+    width: 34px; height: 34px; border-radius: 9px;
+    display: flex; align-items: center; justify-content: center; font-size: 14px;
+}
+.rpt-blue  { background: #e0ecff; color: var(--rpt-blue); }
+.rpt-green { background: #d1fae5; color: var(--rpt-green); }
+.rpt-amber { background: #fef3c7; color: var(--rpt-amber); }
+.rpt-red   { background: #fee2e2; color: var(--rpt-red); }
+.rpt-rose    { background: #ffe4e6; color: #e11d48; }
+.rpt-emerald { background: #d1fae5; color: #059669; }
+.rpt-violet  { background: #ede9fe; color: #7c3aed; }
+.rpt-indigo { background: #eef2ff; color: #4338ca; }
+.rpt-orange { background: #fff7ed; color: #c2410c; }
+.rpt-kpi-value { font-size: 28px; font-weight: 800; color: var(--rpt-text); letter-spacing: -.02em; line-height: 1.1; }
+.rpt-kpi-hint { font-size: 12px; color: var(--rpt-muted); margin-top: 4px; }
+.rpt-kpi-value.neg { color: var(--rpt-red); }
+
+/* Unified Summary */
+.rpt-unified {
+    background: linear-gradient(135deg, #1e3a8a 0%, #3b82f6 100%);
+    color: #fff;
+    border-radius: var(--rpt-radius);
+    padding: 24px;
+    margin-bottom: 24px;
+    box-shadow: 0 12px 32px rgba(30,58,138,.25);
+}
+.rpt-unified-head {
+    display: flex; justify-content: space-between; align-items: center;
+    margin-bottom: 18px;
+}
+.rpt-unified-head h2 { margin: 0; font-size: 18px; }
+.rpt-unified-rate {
+    background: rgba(255,255,255,.15);
+    padding: 6px 14px; border-radius: 999px;
+    font-size: 12px; font-weight: 600;
+}
+.rpt-unified-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 16px;
+}
+.rpt-unified-item {
+    background: rgba(255,255,255,.1);
+    border: 1px solid rgba(255,255,255,.2);
+    border-radius: 10px;
+    padding: 16px 18px;
+}
+.rpt-unified-item .lbl {
+    font-size: 12px; opacity: .85; margin-bottom: 6px;
+    font-weight: 500;
+}
+.rpt-unified-item .val {
+    font-size: 22px; font-weight: 800; letter-spacing: -.02em;
+}
+.rpt-unified-item .sub {
+    font-size: 11px; opacity: .75; margin-top: 4px;
+}
+
+/* Tabs */
+.rpt-tabs {
+    display: flex; gap: 4px;
+    background: #fff;
+    border-bottom: 1px solid var(--rpt-border);
+    border-radius: var(--rpt-radius) var(--rpt-radius) 0 0;
+    padding: 8px 12px 0;
+    overflow-x: auto;
+    margin-bottom: 0;
+}
+.rpt-tab {
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 12px 20px;
+    background: transparent;
+    border: none;
+    border-bottom: 3px solid transparent;
+    color: var(--rpt-muted);
+    font-size: 14px; font-weight: 600;
+    cursor: pointer;
+    transition: all .18s;
+    white-space: nowrap;
+    font-family: inherit;
+}
+.rpt-tab:hover { color: var(--rpt-text); background: #f9fafb; }
+.rpt-tab.active {
+    color: var(--rpt-primary-dark);
+    border-bottom-color: var(--rpt-primary);
+    background: #fff;
+}
+.rpt-tab .tab-badge {
+    background: #f1f5f9; color: var(--rpt-muted);
+    padding: 2px 8px; border-radius: 999px;
+    font-size: 11px; font-weight: 700;
+}
+.rpt-tab.active .tab-badge { background: #eef2ff; color: var(--rpt-primary-dark); }
+.rpt-tab.error { color: var(--rpt-red); }
+.rpt-tab.error .tab-badge { background: #fee2e2; color: var(--rpt-red); }
+
+.rpt-tab-panel {
+    display: none;
+    background: #fff;
+    border: 1px solid var(--rpt-border);
+    border-top: none;
+    border-radius: 0 0 var(--rpt-radius) var(--rpt-radius);
+    box-shadow: var(--rpt-shadow);
+    padding: 24px;
+    margin-bottom: 24px;
+}
+.rpt-tab-panel.active { display: block; }
+
+/* Card */
+.rpt-card {
+    background: var(--rpt-surface);
+    border: 1px solid var(--rpt-border);
+    border-radius: var(--rpt-radius);
+    box-shadow: var(--rpt-shadow);
+    overflow: hidden;
+    margin-bottom: 20px;
+}
+.rpt-card-head {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 16px 20px; border-bottom: 1px solid var(--rpt-border);
+}
+.rpt-card-head h3 {
+    margin: 0; font-size: 15px; font-weight: 700;
+    display: flex; align-items: center; gap: 8px;
+}
+.rpt-card-head h3 i { color: var(--rpt-primary); }
+.rpt-card-body { padding: 20px; }
+.rpt-pill {
+    background: #f1f5f9; color: var(--rpt-muted);
+    padding: 4px 12px; border-radius: 999px;
+    font-size: 12px; font-weight: 600;
+}
+
+/* Table */
+.rpt-table-wrap { overflow-x: auto; }
+.rpt-table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+.rpt-table thead { background: #f9fafb; }
+.rpt-table th {
+    padding: 12px 16px; text-align: right; font-weight: 600;
+    font-size: 12px; color: var(--rpt-muted);
+    text-transform: uppercase; letter-spacing: .04em;
+    white-space: nowrap; border-bottom: 1px solid var(--rpt-border);
+}
+.rpt-table td {
+    padding: 12px 16px; border-bottom: 1px solid #f3f5f8;
+    color: var(--rpt-text); vertical-align: middle;
+}
+.rpt-table tbody tr:hover { background: #fafbfc; }
+.rpt-table tbody tr:last-child td { border-bottom: none; }
+.rpt-empty { text-align: center !important; padding: 40px !important; color: var(--rpt-muted); }
+
+.rpt-badge {
+    display: inline-flex; align-items: center; gap: 4px;
+    padding: 3px 9px; border-radius: 999px;
+    font-size: 11px; font-weight: 600;
+}
+.rpt-badge-input { background: #eef2ff; color: var(--rpt-primary-dark); }
+.rpt-badge-surplus { background: #fef3c7; color: #92400e; }
+.rpt-badge-green { background: #d1fae5; color: #059669; }
+.rpt-badge-red { background: #fee2e2; color: #dc2626; }
+.rpt-badge-amber { background: #fef3c7; color: #92400e; }
+
+.rpt-pos { color: #059669; font-weight: 700; }
+.rpt-neg { color: #dc2626; font-weight: 700; }
+
+/* Error box */
+.rpt-error {
+    background: #fef2f2; border: 1px solid #fecaca;
+    color: #991b1b; padding: 14px 16px;
+    border-radius: var(--rpt-radius-sm);
+    margin-bottom: 16px;
+    font-size: 13px;
+    display: flex; align-items: flex-start; gap: 10px;
+}
+
+/* Loading */
+.rpt-loading {
+    text-align: center;
+    padding: 40px;
+    color: var(--rpt-muted);
+}
+.rpt-loading .spinner {
+    display: inline-block;
+    width: 40px; height: 40px;
+    border: 4px solid #e5e7eb;
+    border-top-color: var(--rpt-primary);
+    border-radius: 50%;
+    animation: rpt-spin 1s linear infinite;
+    margin-bottom: 12px;
+}
+@keyframes rpt-spin { to { transform: rotate(360deg); } }
+
+/* Print modal */
+.rpt-print-modal {
+    position: fixed; inset: 0;
+    background: rgba(16,24,40,.65);
+    backdrop-filter: blur(3px);
+    z-index: 99999;
+    display: none;
+    align-items: center; justify-content: center;
+    padding: 24px;
+}
+.rpt-print-modal.active { display: flex; }
+.rpt-print-box {
+    background: #fff; border-radius: 16px;
+    max-width: 1100px; width: 100%; max-height: 92vh;
+    display: flex; flex-direction: column;
+    box-shadow: 0 32px 64px rgba(0,0,0,.25);
+    overflow: hidden;
+}
+.rpt-print-bar {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 14px 20px; border-bottom: 1px solid var(--rpt-border);
+    background: #f9fafb; flex-shrink: 0;
+}
+.rpt-print-bar h3 { margin: 0; font-size: 15px; display: flex; align-items: center; gap: 8px; }
+.rpt-print-btns { display: flex; gap: 8px; }
+.rpt-print-body { padding: 24px; overflow-y: auto; background: #f3f5f8; flex: 1; }
+
+/* Print document */
+.rpt-doc {
+    background: #fff; color: #1f2937;
+    font-family: 'Segoe UI', 'Tahoma', system-ui, sans-serif;
+    padding: 32px 36px; max-width: 210mm;
+    margin: 0 auto; font-size: 11.5px; line-height: 1.55;
+}
+.rpt-doc-head {
+    display: flex; justify-content: space-between; align-items: flex-start;
+    padding-bottom: 18px; border-bottom: 2px solid #111827;
+    margin-bottom: 20px; gap: 24px;
+}
+.rpt-doc-brand { display: flex; align-items: center; gap: 12px; }
+.rpt-doc-logo {
+    width: 48px; height: 48px; border-radius: 10px;
+    background: linear-gradient(135deg, #111827 0%, #374151 100%);
+    color: #fbbf24; display: flex; align-items: center; justify-content: center;
+    font-size: 22px; flex-shrink: 0;
+}
+.rpt-doc-brand h2 { margin: 0; font-size: 18px; font-weight: 800; color: #111827; }
+.rpt-doc-brand p { margin: 2px 0 0; font-size: 10px; color: #6b7280; text-transform: uppercase; }
+.rpt-doc-meta { text-align: left; }
+.rpt-doc-meta h3 { margin: 0 0 6px; font-size: 15px; font-weight: 700; color: #111827; }
+.rpt-doc-meta-row { display: flex; flex-direction: column; gap: 3px; font-size: 10px; color: #6b7280; }
+
+.rpt-doc-section { margin-bottom: 18px; page-break-inside: avoid; }
+.rpt-doc-title {
+    display: flex; align-items: center; gap: 8px;
+    margin: 0 0 10px; padding-bottom: 6px;
+    border-bottom: 1.5px solid #e5e7eb;
+    font-size: 11.5px; font-weight: 800; color: #111827;
+    text-transform: uppercase;
+}
+.rpt-doc-title i { color: #b8860b; font-size: 12px; }
+
+.rpt-doc-kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.rpt-kpi-card {
+    padding: 10px 12px; background: #fff;
+    border: 1px solid #e5e7eb; border-radius: 7px;
+    border-right: 3px solid #6b7280;
+    display: flex; flex-direction: column; gap: 3px;
+}
+.rpt-kpi-card .kpi-lbl { font-size: 9px; font-weight: 600; color: #6b7280; text-transform: uppercase; }
+.rpt-kpi-card .kpi-val { font-size: 14px; font-weight: 800; color: #111827; }
+.rpt-kpi-card.kpi-info { border-right-color: #3b82f6; }
+.rpt-kpi-card.kpi-cost { border-right-color: #dc2626; }
+.rpt-kpi-card.kpi-profit { border-right-color: #059669; }
+
+.rpt-doc-table {
+    width: 100%; border-collapse: collapse; font-size: 9.5px;
+    border: 1px solid #e5e7eb; border-radius: 7px;
+    overflow: hidden; margin-top: 4px;
+}
+.rpt-doc-table thead { background: #111827; display: table-header-group; }
+.rpt-doc-table thead th {
+    padding: 7px 9px; text-align: left;
+    font-size: 8.5px; font-weight: 700; color: #fbbf24;
+    text-transform: uppercase; white-space: nowrap;
+}
+.rpt-doc-table tbody tr { border-bottom: 1px solid #f3f4f6; page-break-inside: avoid; }
+.rpt-doc-table tbody tr:nth-child(even) { background: #fafbfc; }
+.rpt-doc-table tbody td { padding: 6px 9px; color: #1f2937; vertical-align: middle; }
+.rpt-doc-table .cell-pos { color: #059669; font-weight: 700; }
+.rpt-doc-table .cell-neg { color: #dc2626; font-weight: 700; }
+
+.rpt-doc-foot {
+    display: flex; justify-content: space-between; align-items: center;
+    margin-top: 20px; padding-top: 10px;
+    border-top: 1px solid #e5e7eb;
+    font-size: 9px; color: #9ca3af;
+}
+
+/* Responsive */
+@media (max-width: 1024px) {
+    .rpt-unified-grid { grid-template-columns: repeat(2, 1fr); }
+    .rpt-doc-kpis { grid-template-columns: repeat(2, 1fr); }
+}
+@media (max-width: 768px) {
+    .rpt-app { padding: 14px; }
+    .rpt-header { flex-direction: column; align-items: stretch; }
+    .rpt-header-actions { width: 100%; }
+    .rpt-header-actions .rpt-btn { flex: 1; justify-content: center; }
+    .rpt-filters { grid-template-columns: 1fr; padding: 14px; }
+    .rpt-kpis { grid-template-columns: 1fr 1fr; gap: 10px; }
+    .rpt-kpi { padding: 14px; }
+    .rpt-kpi-value { font-size: 22px; }
+    .rpt-tabs { overflow-x: auto; }
+    .rpt-tab { padding: 10px 14px; font-size: 13px; }
+    .rpt-tab-panel { padding: 14px; }
+    .rpt-unified-grid { grid-template-columns: 1fr; }
+}
+@media (max-width: 480px) {
+    .rpt-kpis { grid-template-columns: 1fr; }
+    .rpt-doc-kpis { grid-template-columns: 1fr; }
+}
+
+/* Print media */
+@media print {
+    body * { visibility: hidden; }
+    .rpt-print-body, .rpt-print-body * { visibility: visible; }
+    .rpt-print-body { position: absolute; left: 0; top: 0; width: 100%; background: #fff; padding: 0; }
+    .rpt-print-bar, .rpt-print-modal { background: none !important; box-shadow: none !important; }
+    .rpt-print-bar { display: none; }
+    .rpt-doc { max-width: 100%; padding: 0; }
+    @page { size: A4 landscape; margin: 1cm; }
+}
+</style>
