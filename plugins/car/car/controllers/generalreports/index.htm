@@ -1,6 +1,3 @@
-
-
-
 <div class="rpt-app">
 
     <!-- Header -->
@@ -13,6 +10,9 @@
             </div>
         </div>
         <div class="rpt-header-actions">
+            <button class="rpt-btn rpt-btn-ghost" onclick="generalReports.testConnections()">
+                <i class="icon icon-plug"></i><span>اختبار الاتصالات</span>
+            </button>
             <button class="rpt-btn rpt-btn-accent" onclick="generalReports.printReport()">
                 <i class="icon icon-print"></i><span>طباعة التقرير الموحد</span>
             </button>
@@ -106,8 +106,9 @@
         <div class="rpt-print-body" id="printBody"></div>
     </div>
 </div>
+
 <script>
-    /**
+/**
  * General Reports — Unified System
  * يعرض 4 مشاريع (station, sewing, printer, constructions) في تصميم واحد
  */
@@ -178,6 +179,53 @@ $(document).ready(function () {
         },
 
         // ============================================================
+        //  اختبار الاتصالات
+        // ============================================================
+        testConnections: function () {
+            var self = this;
+
+            $('#unifiedPanel').html(
+                '<div class="rpt-loading"><div class="spinner"></div>' +
+                '<div>جاري اختبار الاتصال بكل مشروع...</div></div>'
+            );
+
+            $.request('onTestConnections', {
+                success: function (response) {
+                    if (!response || !response.success) {
+                        self.showError('فشل الاختبار');
+                        return;
+                    }
+
+                    var html = '<div class="rpt-unified-head"><h2><i class="icon icon-plug"></i> نتيجة اختبار الاتصالات</h2></div>' +
+                        '<div style="margin-bottom:12px;font-size:13px;opacity:.9">' +
+                            '<span style="background:rgba(255,255,255,.2);padding:4px 12px;border-radius:6px;margin-left:6px;">PHP ' + response.php_version + '</span>' +
+                            '<span style="background:rgba(255,255,255,.2);padding:4px 12px;border-radius:6px;margin-left:6px;">cURL: ' + (response.curl_available ? '✅ متاح' : '❌ غير متاح') + '</span>' +
+                            '<span style="background:rgba(255,255,255,.2);padding:4px 12px;border-radius:6px;">Guzzle: ' + (response.guzzle_available ? '✅ متاح' : '❌ غير متاح') + '</span>' +
+                        '</div>' +
+                        '<div class="rpt-unified-grid">';
+
+                    $.each(response.results, function (key, r) {
+                        var ok = r.status === 'ok';
+                        html += '<div class="rpt-unified-item" style="' +
+                            (ok ? 'background:rgba(16,185,129,.25);border-color:rgba(16,185,129,.5)' :
+                                  'background:rgba(239,68,68,.25);border-color:rgba(239,68,68,.5)') + '">' +
+                            '<div class="lbl">' + (ok ? '✅' : '❌') + ' ' + r.name + '</div>' +
+                            '<div class="val" style="font-size:16px">' + (ok ? 'OK' : 'فشل') + '</div>' +
+                            '<div class="sub">HTTP ' + (r.http_code || '—') + ' • ' + r.response_time_ms + 'ms</div>' +
+                            '<div class="sub" style="margin-top:6px;font-size:10px;opacity:.85;word-break:break-word">' + self.esc(r.message) + '</div>' +
+                        '</div>';
+                    });
+
+                    html += '</div>';
+                    $('#unifiedPanel').html(html);
+                },
+                error: function (xhr) {
+                    self.showError('فشل اختبار الاتصالات — HTTP ' + xhr.status + '\n' + (xhr.responseText || '').substring(0, 300));
+                }
+            });
+        },
+
+        // ============================================================
         //  جلب التقرير الموحد
         // ============================================================
         generateReport: function () {
@@ -200,7 +248,6 @@ $(document).ready(function () {
             var btn = $('#generateReportBtn');
             btn.html('<i class="icon icon-spinner icon-pulse"></i> جاري التحميل...').prop('disabled', true);
 
-            // عرض حالة الانتظار
             $('#unifiedPanel').html(
                 '<div class="rpt-loading"><div class="spinner"></div>' +
                 '<div>جاري جلب البيانات من جميع المشاريع...</div></div>'
@@ -209,18 +256,53 @@ $(document).ready(function () {
             $.request('onGetUnifiedReport', {
                 data: data,
                 success: function (response) {
+                    console.log('[Unified Report] Response:', response);
+
                     if (response && response.success) {
                         self.currentData = response.data;
                         self.renderAll(response.data);
                     } else {
-                        self.showError((response && response.message) || 'حدث خطأ');
+                        var msg = (response && response.message) || 'استجابة غير متوقعة من الخادم';
+                        if (response && response.file) {
+                            msg += '\n\n📁 ' + response.file;
+                        }
+                        self.showError(msg);
                     }
                 },
-                error: function (xhr) {
+                error: function (xhr, status, err) {
+                    // تشخيص مفصل
+                    console.error('[Unified Report] AJAX Error:', {
+                        status: xhr.status,
+                        statusText: xhr.statusText,
+                        responseText: xhr.responseText,
+                        err: err
+                    });
+
                     var msg = 'حدث خطأ في الاتصال بالخادم';
-                    if (xhr && xhr.responseJSON && xhr.responseJSON.message) {
-                        msg = xhr.responseJSON.message;
+
+                    if (xhr.status === 0) {
+                        msg += '\n• لا يوجد اتصال أو الطلب مُحجوب';
+                    } else if (xhr.status === 419) {
+                        msg += '\n• انتهت الجلسة (419) — أعد تحميل الصفحة';
+                    } else if (xhr.status === 403) {
+                        msg += '\n• لا تملك صلاحية (403)';
+                    } else if (xhr.status === 404) {
+                        msg += '\n• المسار غير موجود (404)';
+                    } else if (xhr.status >= 500) {
+                        msg += '\n• خطأ في الخادم (HTTP ' + xhr.status + ')';
                     }
+
+                    if (xhr.responseText) {
+                        try {
+                            var json = JSON.parse(xhr.responseText);
+                            if (json.message) msg += '\n\n📩 ' + json.message;
+                            if (json.error)   msg += '\n🐛 ' + json.error;
+                        } catch (e) {
+                            var preview = xhr.responseText.substring(0, 400).replace(/<[^>]+>/g, ' ').trim();
+                            if (preview) msg += '\n\n📄 ' + preview;
+                        }
+                    }
+
                     self.showError(msg);
                 },
                 complete: function () {
@@ -245,11 +327,11 @@ $(document).ready(function () {
 
             // الأخطاء
             if (data.errors && data.errors.length > 0) {
-                var errHtml = '<div class="rpt-error"><i class="icon icon-exclamation-triangle"></i><div>' +
-                    '<strong>تنبيه — بعض المشاريع فشلت:</strong><br>' +
+                var errHtml = '<div class="rpt-error"><i class="icon icon-exclamation-triangle"></i><div style="white-space:pre-wrap;">' +
+                    '<strong>تنبيه — بعض المشاريع فشلت:</strong>\n' +
                     data.errors.map(function (e) {
                         return '• ' + e.project + ': ' + e.message;
-                    }).join('<br>') +
+                    }).join('\n') +
                     '</div></div>';
                 $('#errorBox').html(errHtml).show();
             } else {
@@ -668,7 +750,6 @@ $(document).ready(function () {
             var period = data.period || {};
             var now = new Date().toLocaleString('ar-SY');
 
-            // حساب الملخص الموحد
             var stSalesUsd  = this.num(this.pick(data.station, 'data.incoming_money.total_sales_raw')) / rate;
             var stProfitUsd = this.num(this.pick(data.station, 'data.final_profit.net_profit_raw')) / rate;
             var swSales     = this.num(this.pick(data.sewing, 'data.summary.total_sales_raw'));
@@ -713,16 +794,10 @@ $(document).ready(function () {
                 '</div>' +
             '</div>';
 
-            // Station
+            // Sections
             html += this.buildPrintStation(data.station, rate);
-
-            // Sewing
             html += this.buildPrintSewing(data.sewing);
-
-            // Printer
             html += this.buildPrintPrinter(data.printer);
-
-            // Constructions
             html += this.buildPrintConstructions(data.constructions);
 
             // Foot
@@ -742,7 +817,7 @@ $(document).ready(function () {
             var ge = d.general_expenses || {};
             var fp = d.final_profit || {};
 
-            var html = '<div class="rpt-doc-section">' +
+            return '<div class="rpt-doc-section">' +
                 '<div class="rpt-doc-title"><i class="icon icon-gas-pump"></i> محطة الوقود (ل.س)</div>' +
                 '<div class="rpt-doc-kpis">' +
                     '<div class="rpt-kpi-card kpi-info"><span class="kpi-lbl">المبيعات</span><span class="kpi-val">' + (im.total_sales || '0.00') + '</span></div>' +
@@ -751,14 +826,13 @@ $(document).ready(function () {
                     '<div class="rpt-kpi-card kpi-profit"><span class="kpi-lbl">صافي الربح</span><span class="kpi-val">' + (fp.net_profit || '0.00') + '</span></div>' +
                 '</div>' +
             '</div>';
-            return html;
         },
 
         buildPrintSewing: function (res) {
             if (!res || !res.success) return '';
             var s = (res.data && res.data.summary) || {};
 
-            var html = '<div class="rpt-doc-section">' +
+            return '<div class="rpt-doc-section">' +
                 '<div class="rpt-doc-title"><i class="icon icon-cut"></i> الخياطة (USD)</div>' +
                 '<div class="rpt-doc-kpis">' +
                     '<div class="rpt-kpi-card kpi-info"><span class="kpi-lbl">المبيعات</span><span class="kpi-val">$' + (s.total_sales || '0.00') + '</span></div>' +
@@ -767,14 +841,13 @@ $(document).ready(function () {
                     '<div class="rpt-kpi-card kpi-profit"><span class="kpi-lbl">صافي الربح</span><span class="kpi-val">$' + (s.net_profit || '0.00') + '</span></div>' +
                 '</div>' +
             '</div>';
-            return html;
         },
 
         buildPrintPrinter: function (res) {
             if (!res || !res.success) return '';
             var s = (res.data && res.data.summary) || {};
 
-            var html = '<div class="rpt-doc-section">' +
+            return '<div class="rpt-doc-section">' +
                 '<div class="rpt-doc-title"><i class="icon icon-print"></i> الطباعة (USD)</div>' +
                 '<div class="rpt-doc-kpis">' +
                     '<div class="rpt-kpi-card kpi-info"><span class="kpi-lbl">المبيعات</span><span class="kpi-val">$' + (s.total_sales || '0.00') + '</span></div>' +
@@ -783,14 +856,13 @@ $(document).ready(function () {
                     '<div class="rpt-kpi-card kpi-profit"><span class="kpi-lbl">صافي الربح</span><span class="kpi-val">$' + (s.net_profit || '0.00') + '</span></div>' +
                 '</div>' +
             '</div>';
-            return html;
         },
 
         buildPrintConstructions: function (res) {
             if (!res || !res.success) return '';
             var s = (res.data && res.data.summary) || {};
 
-            var html = '<div class="rpt-doc-section">' +
+            return '<div class="rpt-doc-section">' +
                 '<div class="rpt-doc-title"><i class="icon icon-building"></i> الإنشاءات (USD)</div>' +
                 '<div class="rpt-doc-kpis">' +
                     '<div class="rpt-kpi-card kpi-info"><span class="kpi-lbl">المقبوضات</span><span class="kpi-val">$' + (s.total_receiving || '0.00') + '</span></div>' +
@@ -799,7 +871,6 @@ $(document).ready(function () {
                     '<div class="rpt-kpi-card kpi-profit"><span class="kpi-lbl">الفائدة النهائية</span><span class="kpi-val">$' + (s.my_final_profit || '0.00') + '</span></div>' +
                 '</div>' +
             '</div>';
-            return html;
         },
 
         // ============================================================
@@ -839,15 +910,20 @@ $(document).ready(function () {
         },
 
         showError: function (msg) {
-            $('#unifiedPanel').html('<div class="rpt-error"><i class="icon icon-exclamation-triangle"></i> ' + msg + '</div>');
+            $('#unifiedPanel').html(
+                '<div class="rpt-error" style="white-space:pre-wrap;display:block;">' +
+                '<i class="icon icon-exclamation-triangle"></i> ' + msg +
+                '</div>'
+            );
         }
     };
 
     generalReports.init();
 });
 </script>
+
 <style>
-    /* ================================================================
+/* ================================================================
    General Reports — Unified Design (same as Statsion)
    ================================================================ */
 :root {
@@ -891,7 +967,7 @@ $(document).ready(function () {
 }
 .rpt-header h1 { margin: 0; font-size: 24px; font-weight: 700; letter-spacing: -.02em; }
 .rpt-header p { margin: 2px 0 0; font-size: 13px; color: var(--rpt-muted); }
-.rpt-header-actions { display: flex; gap: 10px; }
+.rpt-header-actions { display: flex; gap: 10px; flex-wrap: wrap; }
 
 /* Buttons */
 .rpt-btn {
@@ -1226,23 +1302,6 @@ $(document).ready(function () {
 .rpt-kpi-card.kpi-info { border-right-color: #3b82f6; }
 .rpt-kpi-card.kpi-cost { border-right-color: #dc2626; }
 .rpt-kpi-card.kpi-profit { border-right-color: #059669; }
-
-.rpt-doc-table {
-    width: 100%; border-collapse: collapse; font-size: 9.5px;
-    border: 1px solid #e5e7eb; border-radius: 7px;
-    overflow: hidden; margin-top: 4px;
-}
-.rpt-doc-table thead { background: #111827; display: table-header-group; }
-.rpt-doc-table thead th {
-    padding: 7px 9px; text-align: left;
-    font-size: 8.5px; font-weight: 700; color: #fbbf24;
-    text-transform: uppercase; white-space: nowrap;
-}
-.rpt-doc-table tbody tr { border-bottom: 1px solid #f3f4f6; page-break-inside: avoid; }
-.rpt-doc-table tbody tr:nth-child(even) { background: #fafbfc; }
-.rpt-doc-table tbody td { padding: 6px 9px; color: #1f2937; vertical-align: middle; }
-.rpt-doc-table .cell-pos { color: #059669; font-weight: 700; }
-.rpt-doc-table .cell-neg { color: #dc2626; font-weight: 700; }
 
 .rpt-doc-foot {
     display: flex; justify-content: space-between; align-items: center;

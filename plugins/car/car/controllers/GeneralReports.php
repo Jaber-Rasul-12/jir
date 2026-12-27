@@ -3,7 +3,6 @@
 use Backend\Classes\Controller;
 use BackendMenu;
 use Carbon\Carbon;
-use GuzzleHttp\Client;
 
 class GeneralReports extends Controller
 {
@@ -20,25 +19,21 @@ class GeneralReports extends Controller
             'url'      => 'https://station.jindar.net/api/monthly-finance',
             'name'     => 'محطة الوقود',
             'currency' => 'SYP',
-            'icon'     => 'icon-gas-pump',
         ],
         'sewing' => [
             'url'      => 'https://sewing.jindar.net/api/sewing-report',
             'name'     => 'الخياطة',
             'currency' => 'USD',
-            'icon'     => 'icon-cut',
         ],
         'printer' => [
             'url'      => 'http://printer.jindar.net/api/printer-report',
             'name'     => 'الطباعة',
             'currency' => 'USD',
-            'icon'     => 'icon-print',
         ],
         'constructions' => [
             'url'      => 'https://constructions.jindar.net/api/construction-report',
             'name'     => 'الإنشاءات',
             'currency' => 'USD',
-            'icon'     => 'icon-building',
         ],
     ];
 
@@ -48,89 +43,199 @@ class GeneralReports extends Controller
         BackendMenu::setContext('Car.Car', 'reports', 'general-reports');
 
         $this->addCss('/plugins/car/car/assets/css/general-reports.css');
-        $this->addJs('/plugins/car/car/assets/js/general-reports.js');
-        $this->addJs('https://cdnjs.cloudflare.com/ajax/libs/Chart.js/3.9.1/chart.min.js');
     }
 
     public function index()
     {
         $this->pageTitle = 'التقارير الموحّدة';
 
-        $this->vars['today']         = date('Y-m-d');
-        $this->vars['firstOfMonth']  = date('Y-m-01');
-        $this->vars['currentMonth']  = date('Y-m');
-        $this->vars['currentYear']   = date('Y');
-        $this->vars['defaultRate']   = 15000;
-        $this->vars['projects']      = $this->endpoints;
+        $this->vars['today']        = date('Y-m-d');
+        $this->vars['firstOfMonth'] = date('Y-m-01');
+        $this->vars['currentMonth'] = date('Y-m');
+        $this->vars['currentYear']  = date('Y');
+        $this->vars['defaultRate']  = 15000;
+        $this->vars['projects']     = $this->endpoints;
     }
 
     // ================================================================
-    //  جلب التقارير من كل المشاريع
+    //  اختبار الاتصالات (للتشخيص)
     // ================================================================
-    public function onGetUnifiedReport()
+    public function onTestConnections()
     {
-        $type = post('type', 'monthly');
-        $rate = (float) post('rate', 15000);
-        if ($rate <= 0) $rate = 15000;
-
-        // تحديد الفترة
-        [$start, $end] = $this->resolvePeriod($type);
-
-        // بناء المعاملات لكل مشروع
-        $params = $this->buildParams($type);
-
-        // جلب البيانات من كل المشاريع
         $results = [];
-        $errors  = [];
+        $testMonth = date('Y-m');
 
         foreach ($this->endpoints as $key => $endpoint) {
-            // station لا يدعم daily/custom — نستخدم month من التاريخ
-            if ($key === 'station' && in_array($type, ['daily', 'custom'])) {
-                $month = $start->format('Y-m');
-                $stationParams = ['month' => $month];
-                $res = $this->fetchApi($endpoint['url'], $stationParams);
-            } else {
-                $res = $this->fetchApi($endpoint['url'], $params);
-            }
+            $start = microtime(true);
 
-            $results[$key] = $res;
+            // station لا يدعم type — استخدم month فقط
+            $params = ($key === 'station')
+                ? ['month' => $testMonth]
+                : ['type' => 'monthly', 'month' => $testMonth];
 
-            if (!$res['success']) {
-                $errors[] = [
-                    'project' => $endpoint['name'],
-                    'message' => $res['message'] ?? 'Unknown error',
-                ];
-            }
+            $res = $this->fetchApi($endpoint['url'], $params);
+            $elapsed = round((microtime(true) - $start) * 1000);
+
+            $results[$key] = [
+                'name'             => $endpoint['name'],
+                'url'              => $endpoint['url'] . '?' . http_build_query($params),
+                'status'           => !empty($res['success']) ? 'ok' : 'error',
+                'http_code'        => $res['_http_code'] ?? null,
+                'response_time_ms' => $elapsed,
+                'message'          => $res['message'] ?? (!empty($res['success']) ? 'OK' : 'فشل'),
+            ];
         }
 
         return [
-            'success' => true,
-            'data' => [
-                'period' => [
-                    'type'  => $type,
-                    'start' => $start->toDateString(),
-                    'end'   => $end->toDateString(),
-                ],
-                'rate' => $rate,
-                'station'       => $results['station'],
-                'sewing'        => $results['sewing'],
-                'printer'       => $results['printer'],
-                'constructions' => $results['constructions'],
-                'errors'        => $errors,
-            ],
+            'success'          => true,
+            'php_version'      => PHP_VERSION,
+            'curl_available'   => function_exists('curl_init'),
+            'guzzle_available' => class_exists('\GuzzleHttp\Client'),
+            'results'          => $results,
         ];
     }
 
     // ================================================================
-    //  جلب API واحد
+    //  جلب التقارير الموحدة
+    // ================================================================
+    public function onGetUnifiedReport()
+    {
+        try {
+            $type = post('type', 'monthly');
+            $rate = (float) post('rate', 15000);
+            if ($rate <= 0) $rate = 15000;
+
+            [$start, $end] = $this->resolvePeriod($type);
+            $params = $this->buildParams($type);
+
+            $results = [];
+            $errors  = [];
+
+            foreach ($this->endpoints as $key => $endpoint) {
+                try {
+                    // station لا يدعم daily/custom — نستخدم month فقط
+                    if ($key === 'station' && in_array($type, ['daily', 'custom'])) {
+                        $res = $this->fetchApi($endpoint['url'], ['month' => $start->format('Y-m')]);
+                    } else {
+                        $res = $this->fetchApi($endpoint['url'], $params);
+                    }
+
+                    $results[$key] = $res;
+
+                    if (empty($res['success'])) {
+                        $errors[] = [
+                            'project' => $endpoint['name'],
+                            'message' => $res['message'] ?? 'Unknown error',
+                        ];
+                    }
+                } catch (\Throwable $e) {
+                    $results[$key] = [
+                        'success' => false,
+                        'message' => $e->getMessage(),
+                        'data'    => null,
+                    ];
+                    $errors[] = [
+                        'project' => $endpoint['name'],
+                        'message' => $e->getMessage(),
+                    ];
+                }
+            }
+
+            return [
+                'success' => true,
+                'data' => [
+                    'period' => [
+                        'type'  => $type,
+                        'start' => $start->toDateString(),
+                        'end'   => $end->toDateString(),
+                    ],
+                    'rate'          => $rate,
+                    'station'       => $results['station']       ?? null,
+                    'sewing'        => $results['sewing']        ?? null,
+                    'printer'       => $results['printer']       ?? null,
+                    'constructions' => $results['constructions'] ?? null,
+                    'errors'        => $errors,
+                ],
+            ];
+
+        } catch (\Throwable $e) {
+            return [
+                'success' => false,
+                'message' => 'Handler error: ' . $e->getMessage(),
+                'file'    => $e->getFile() . ':' . $e->getLine(),
+            ];
+        }
+    }
+
+    // ================================================================
+    //  جلب API واحد — cURL أولاً ثم Guzzle
     // ================================================================
     protected function fetchApi($url, $params)
     {
+        $fullUrl = $url . '?' . http_build_query($params);
+
+        // 1) جرّب cURL أولاً (مدمج في PHP — لا يحتاج تثبيت)
+        if (function_exists('curl_init')) {
+            return $this->curlFetch($fullUrl);
+        }
+
+        // 2) Fallback: Guzzle إذا كان مثبتاً
+        if (class_exists('\GuzzleHttp\Client')) {
+            return $this->guzzleFetch($url, $params);
+        }
+
+        return [
+            'success' => false,
+            'message' => 'لا يوجد cURL ولا Guzzle. ثبّت Guzzle: composer require guzzlehttp/guzzle',
+            'data'    => null,
+        ];
+    }
+
+    protected function curlFetch($fullUrl)
+    {
+        $ch = curl_init($fullUrl);
+
+        curl_setopt_array($ch, [
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_TIMEOUT        => 20,
+            CURLOPT_CONNECTTIMEOUT => 10,
+            CURLOPT_SSL_VERIFYPEER => false,
+            CURLOPT_SSL_VERIFYHOST => false,
+            CURLOPT_FOLLOWLOCATION => true,
+            CURLOPT_MAXREDIRS      => 3,
+            CURLOPT_HTTPHEADER     => [
+                'X-API-Key: ' . $this->apiKey,
+                'Accept: application/json',
+                'User-Agent: GeneralReports/1.0',
+            ],
+        ]);
+
+        $body       = curl_exec($ch);
+        $statusCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        $error      = curl_error($ch);
+        $errno      = curl_errno($ch);
+        curl_close($ch);
+
+        if ($body === false || $errno !== 0) {
+            return [
+                'success'    => false,
+                'message'    => 'cURL error #' . $errno . ': ' . $error,
+                'data'       => null,
+                '_http_code' => $statusCode,
+            ];
+        }
+
+        return $this->parseApiResponse($body, $statusCode, $fullUrl);
+    }
+
+    protected function guzzleFetch($url, $params)
+    {
         try {
-            $client = new Client([
-                'timeout'         => 15,
-                'connect_timeout' => 8,
+            $client = new \GuzzleHttp\Client([
+                'timeout'         => 20,
+                'connect_timeout' => 10,
                 'verify'          => false,
+                'http_errors'     => false,
             ]);
 
             $response = $client->get($url, [
@@ -141,30 +246,47 @@ class GeneralReports extends Controller
                 'query' => $params,
             ]);
 
-            $body = $response->getBody()->getContents();
-            $data = json_decode($body, true);
+            $statusCode = $response->getStatusCode();
+            $body       = $response->getBody()->getContents();
 
-            if (!is_array($data)) {
-                return [
-                    'success' => false,
-                    'message' => 'Invalid JSON response',
-                    'data'    => null,
-                ];
-            }
+            return $this->parseApiResponse($body, $statusCode, $url);
 
-            return $data;
-
-        } catch (\Exception $e) {
+        } catch (\Throwable $e) {
             return [
                 'success' => false,
-                'message' => $e->getMessage(),
+                'message' => 'Guzzle error: ' . $e->getMessage(),
                 'data'    => null,
             ];
         }
     }
 
+    protected function parseApiResponse($body, $statusCode, $url)
+    {
+        $data = json_decode($body, true);
+
+        // إذا لم يكن JSON صالحاً (صفحة HTML / تسجيل دخول / خطأ)
+        if (!is_array($data)) {
+            $preview = trim(strip_tags(substr($body, 0, 300)));
+            return [
+                'success'    => false,
+                'message'    => 'استجابة غير JSON (HTTP ' . $statusCode . ') — ربما الرابط خاطئ أو صفحة تسجيل دخول. المعاينة: ' . $preview,
+                'data'       => null,
+                '_http_code' => $statusCode,
+                '_url'       => $url,
+            ];
+        }
+
+        $data['_http_code'] = $statusCode;
+
+        if (empty($data['success'])) {
+            $data['message'] = $data['message'] ?? ('API returned success=false (HTTP ' . $statusCode . ')');
+        }
+
+        return $data;
+    }
+
     // ================================================================
-    //  بناء المعاملات حسب النوع
+    //  بناء المعاملات
     // ================================================================
     protected function buildParams($type)
     {
@@ -189,9 +311,6 @@ class GeneralReports extends Controller
         return $params;
     }
 
-    // ================================================================
-    //  تحديد الفترة
-    // ================================================================
     protected function resolvePeriod($type)
     {
         switch ($type) {
