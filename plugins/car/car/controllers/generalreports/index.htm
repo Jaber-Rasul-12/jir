@@ -111,479 +111,739 @@
 $(document).ready(function () {
 'use strict';
 
-window.reports = {
-    chartInstance: null,
+window.generalReports = {
     currentData: null,
+    activeTab: 'station',
+    chartInstance: null,
 
     init: function () {
         this.bindEvents();
         this.toggleControls($('#reportType').val() || 'monthly');
-        this.generate();
+        this.generateReport();
     },
 
     bindEvents: function () {
-        $('#reportType').on('change', function () {
-            reports.toggleControls($(this).val());
+        var self = this;
+        $('#reportType').on('change', function () { self.toggleControls($(this).val()); });
+        $('#generateReportBtn').on('click', function () { self.generateReport(); });
+        $(document).on('click', '.rpt-tab', function () { self.switchTab($(this).data('tab')); });
+        $('#printModal').on('click', function (e) { if (e.target === this) self.closePrint(); });
+        $(document).on('keydown', function (e) {
+            if (e.key === 'Escape' && $('#printModal').hasClass('active')) self.closePrint();
         });
-        $('#generateBtn').on('click', function () { reports.generate(); });
+        $('#reportType, #reportDate, #reportMonth, #reportYear, #startDate, #endDate, #exchangeRate')
+            .on('keypress', function (e) {
+                if (e.key === 'Enter') { e.preventDefault(); $('#generateReportBtn').click(); }
+            });
     },
 
     toggleControls: function (type) {
         $('#dateControl, #monthControl, #yearControl, #customDateControl').hide();
         switch (type) {
-            case 'daily':   $('#dateControl').show(); break;
-            case 'monthly': $('#monthControl').show(); break;
-            case 'yearly':  $('#yearControl').show(); break;
+            case 'daily':   $('#dateControl').show();       break;
+            case 'monthly': $('#monthControl').show();      break;
+            case 'yearly':  $('#yearControl').show();       break;
             case 'custom':  $('#customDateControl').show(); break;
         }
     },
 
-    generate: function () {
+    testConnections: function () {
+        var self = this;
+        $('#unifiedPanel').html('<div class="rpt-loading"><div class="spinner"></div><div>جاري اختبار الاتصال بكل مشروع...</div></div>');
+        $('#tabsBar').html('');
+        $('#tab-station, #tab-sewing, #tab-printer, #tab-constructions').html('').removeClass('active');
+
+        $.request('onTestConnections', {
+            success: function (response) {
+                if (!response || !response.success) { self.showError('فشل الاختبار'); return; }
+                var html = '<div class="rpt-unified-head"><h2><i class="icon icon-plug"></i> نتيجة اختبار الاتصالات</h2></div>' +
+                    '<div style="margin-bottom:14px;font-size:13px;">' +
+                        '<span style="background:rgba(255,255,255,.2);padding:4px 12px;border-radius:6px;margin-left:6px;">PHP ' + response.php_version + '</span>' +
+                        '<span style="background:rgba(255,255,255,.2);padding:4px 12px;border-radius:6px;margin-left:6px;">cURL: ' + (response.curl_available ? '✅ متاح' : '❌') + '</span>' +
+                        '<span style="background:rgba(255,255,255,.2);padding:4px 12px;border-radius:6px;">Guzzle: ' + (response.guzzle_available ? '✅ متاح' : '❌') + '</span>' +
+                    '</div>' +
+                    '<div class="rpt-unified-grid">';
+                $.each(response.results, function (key, r) {
+                    var ok = r.status === 'ok';
+                    html += '<div class="rpt-unified-item" style="' +
+                        (ok ? 'background:rgba(16,185,129,.25);border-color:rgba(16,185,129,.6)' :
+                              'background:rgba(239,68,68,.25);border-color:rgba(239,68,68,.6)') + '">' +
+                        '<div class="lbl">' + (ok ? '✅' : '❌') + ' ' + r.name + '</div>' +
+                        '<div class="val" style="font-size:16px">' + (ok ? 'OK' : 'فشل') + '</div>' +
+                        '<div class="sub">HTTP ' + (r.http_code || '—') + ' • ' + r.response_time_ms + 'ms</div>' +
+                        '<div class="sub" style="margin-top:6px;font-size:10px;word-break:break-word;opacity:.9">' + self.esc(r.message) + '</div>' +
+                        '</div>';
+                });
+                html += '</div>';
+                $('#unifiedPanel').html(html);
+            },
+            error: function (xhr) {
+                self.showError('فشل اختبار الاتصالات — HTTP ' + xhr.status);
+            }
+        });
+    },
+
+    generateReport: function () {
+        var self = this;
         var type = $('#reportType').val();
-        var data = { type: type };
+        var data = { type: type, rate: $('#exchangeRate').val() || 15000 };
         switch (type) {
             case 'daily':   data.date = $('#reportDate').val(); break;
             case 'monthly': data.month = $('#reportMonth').val(); break;
             case 'yearly':  data.year = $('#reportYear').val(); break;
             case 'custom':
                 data.start_date = $('#startDate').val();
-                data.end_date   = $('#endDate').val();
+                data.end_date = $('#endDate').val();
                 break;
         }
 
-        var btn = $('#generateBtn');
+        var btn = $('#generateReportBtn');
         btn.html('<i class="icon icon-spinner icon-pulse"></i> جاري التحميل...').prop('disabled', true);
 
-        $.request('onGetReport', {
+        $('#unifiedPanel').html('<div class="rpt-loading"><div class="spinner"></div><div>جاري جلب البيانات من جميع المشاريع...</div></div>');
+        $('#errorBox').hide();
+
+        $.request('onGetUnifiedReport', {
             data: data,
             success: function (response) {
                 if (response && response.success) {
-                    reports.render(response.data);
-                    reports.currentData = response.data;
+                    self.currentData = response.data;
+                    self.renderAll(response.data);
                 } else {
-                    reports.toast((response && response.message) || 'حدث خطأ', 'error');
+                    self.showError((response && response.message) || 'استجابة غير متوقعة');
                 }
             },
-            error: function () { reports.toast('فشل الاتصال بالخادم', 'error'); },
+            error: function (xhr) {
+                var msg = 'فشل الاتصال بالخادم';
+                if (xhr && xhr.responseJSON && xhr.responseJSON.message) msg += ': ' + xhr.responseJSON.message;
+                else if (xhr && xhr.status) msg += ' (HTTP ' + xhr.status + ')';
+                self.showError(msg);
+            },
             complete: function () {
                 btn.html('<i class="icon icon-bolt"></i> تحديث').prop('disabled', false);
             }
         });
     },
 
-    render: function (data) {
-        var s = data.summary;
+    renderAll: function (data) {
+        this.renderUnifiedSummary(data);
+        this.renderTabs(data);
+        this.renderStationTab(data.station, data.rate);
+        this.renderSewingTab(data.sewing);
+        this.renderPrinterTab(data.printer);
+        this.renderConstructionsTab(data.constructions);
+        this.switchTab(this.activeTab || 'station');
 
-        $('#totalReceiving').text(s.total_receiving);
-        $('#totalSpend').text(s.total_spend);
-        $('#netProfit').text(s.net_profit);
-        $('#totalCount').text(s.total_count);
-        $('#receivingCount').text(s.receiving_count);
-        $('#spendCount').text(s.spend_count);
-
-        $('#quickReceiving').text(s.total_receiving);
-        $('#quickReceivingCount').text(s.receiving_count);
-        $('#quickSpend').text(s.total_spend);
-        $('#quickSpendCount').text(s.spend_count);
-
-        var net = s.net_profit_raw;
-        $('#netProfit').css('color', net >= 0 ? '#059669' : '#dc2626');
-
-        $('#partnerPctLabel').text(s.partner_pct);
-        $('#partnerShare').text(s.partner_share);
-        $('#myFinalProfit').text(s.my_final_profit);
-
-        $('#partnerShare').css('color', '#7c3aed');
-        $('#myFinalProfit').css('color', s.is_loss ? '#dc2626' : '#059669');
-
-        $('#profitStatus')
-            .text(s.is_loss ? 'خسارة' : 'ربح')
-            .css('color', s.is_loss ? '#dc2626' : '#059669');
-
-        $('#formulaNumbers').text(
-            s.net_profit + ' − ' + s.partner_share + ' = ' + s.my_final_profit
-        );
-
-        this.renderPartners(s);
-        this.renderReceiving(data.receiving || []);
-        this.renderSpend(data.spend || []);
-        this.renderChart(data.chart);
+        if (data.errors && data.errors.length > 0) {
+            var errHtml = '<div class="rpt-error"><div><strong>تنبيه — بعض المشاريع فشلت:</strong><br>' +
+                data.errors.map(function (e) { return '• ' + e.project + ': ' + e.message; }).join('<br>') +
+                '</div></div>';
+            $('#errorBox').html(errHtml).show();
+        } else {
+            $('#errorBox').hide();
+        }
     },
 
-    renderPartners: function (s) {
-        var tbody = $('#partnersBody');
-        var isLoss = s.is_loss;
+    renderUnifiedSummary: function (data) {
+        var rate = parseFloat(data.rate) || 15000;
+        var st = this.extractStation(data.station, rate);
+        var sw = this.extractSewing(data.sewing);
+        var pr = this.extractPrinter(data.printer);
+        var co = this.extractConstructions(data.constructions);
 
+        var totalFinalUsd = 0, totalSalesUsd = 0;
+        if (st) { totalFinalUsd += st.finalProfitUsd; totalSalesUsd += st.salesUsd; }
+        if (sw) { totalFinalUsd += sw.finalProfit;     totalSalesUsd += sw.sales; }
+        if (pr) { totalFinalUsd += pr.finalProfit;     totalSalesUsd += pr.sales; }
+        if (co) { totalFinalUsd += co.finalProfit;     totalSalesUsd += co.sales; }
+
+        var totalFinalSyp = totalFinalUsd * rate;
+        var totalSalesSyp = totalSalesUsd * rate;
+        var isNeg = totalFinalUsd < 0;
+
+        var html = '<div class="rpt-unified-head">' +
+            '<h2><i class="icon icon-globe"></i> الملخص الموحّد — جميع المشاريع</h2>' +
+            '<span class="rpt-unified-rate">1 USD = ' + rate.toLocaleString() + ' SYP</span>' +
+            '</div><div class="rpt-unified-grid">' +
+            '<div class="rpt-unified-item">' +
+                '<div class="lbl">FEYDA DAWÎ — Hemû Proje</div>' +
+                '<div class="val">' + (isNeg ? '-' : '') + '$' + this.fmt(Math.abs(totalFinalUsd)) + '</div>' +
+                '<div class="sub">' + this.fmt(Math.abs(totalFinalSyp)) + ' ل.س</div>' +
+            '</div>' +
+            '<div class="rpt-unified-item">' +
+                '<div class="lbl">Koma Firotin / Hatî</div>' +
+                '<div class="val">$' + this.fmt(totalSalesUsd) + '</div>' +
+                '<div class="sub">' + this.fmt(totalSalesSyp) + ' ل.س</div>' +
+            '</div>' +
+            (st ? '<div class="rpt-unified-item">' +
+                '<div class="lbl">Îstgeha Benzînê (SYP)</div>' +
+                '<div class="val">' + this.fmt(st.sales) + ' ل.س</div>' +
+                '<div class="sub">Feyda: ' + this.fmt(st.finalProfit) + ' ل.س / $' + this.fmt(st.finalProfitUsd) + '</div>' +
+                '</div>' : '') +
+            (sw ? '<div class="rpt-unified-item">' +
+                '<div class="lbl">Dûzkirin (USD)</div>' +
+                '<div class="val">$' + this.fmt(sw.sales) + '</div>' +
+                '<div class="sub">Feyda: $' + this.fmt(sw.finalProfit) + '</div>' +
+                '</div>' : '') +
+            (pr ? '<div class="rpt-unified-item">' +
+                '<div class="lbl">Çapker (USD)</div>' +
+                '<div class="val">$' + this.fmt(pr.sales) + '</div>' +
+                '<div class="sub">Feyda: $' + this.fmt(pr.finalProfit) + '</div>' +
+                '</div>' : '') +
+            (co ? '<div class="rpt-unified-item">' +
+                '<div class="lbl">Avakirin (USD)</div>' +
+                '<div class="val">$' + this.fmt(co.sales) + '</div>' +
+                '<div class="sub">Feyda: $' + this.fmt(co.finalProfit) + '</div>' +
+                '</div>' : '') +
+            '</div>';
+
+        $('#unifiedPanel').html(html);
+    },
+
+    renderTabs: function (data) {
+        var tabs = [
+            { key: 'station',       label: 'Îstgeha Benzînê', icon: 'icon-gas-pump' },
+            { key: 'sewing',        label: 'Dûzkirin',      icon: 'icon-cut' },
+            { key: 'printer',       label: 'Çapker',         icon: 'icon-print' },
+            { key: 'constructions', label: 'Avakirin',       icon: 'icon-building' }
+        ];
         var html = '';
-
-        html += '<tr>' +
-            '<td>1</td>' +
-            '<td><strong>صافي الربح</strong></td>' +
-            '<td>100%</td>' +
-            '<td style="color:' + (isLoss ? '#dc2626' : '#059669') + ';"><strong>' + s.net_profit + '</strong></td>' +
-            '<td>الوارد − الصادر</td>' +
-        '</tr>';
-
-        html += '<tr>' +
-            '<td>2</td>' +
-            '<td><strong>حصة الشريك (تُخصم)</strong></td>' +
-            '<td><span class="rpt-badge rpt-badge-input">' + s.partner_pct + '%</span></td>' +
-            '<td style="color:#7c3aed;"><strong>' +
-                (isLoss ? s.partner_loss : s.partner_share) +
-            '</strong></td>' +
-            '<td>' + (isLoss ? 'خصم خسارة' : 'تُخصم من صافي الربح') + '</td>' +
-        '</tr>';
-
-        html += '<tr style="background:#f0fdf4;border-top:2px solid #059669;">' +
-            '<td>3</td>' +
-            '<td><strong style="font-size:15px;">فائدتي النهائية</strong></td>' +
-            '<td><span class="rpt-badge rpt-badge-profit">' + (100 - s.partner_pct) + '%</span></td>' +
-            '<td style="color:' + (isLoss ? '#dc2626' : '#065f46') + ';"><strong style="font-size:16px;">' +
-                s.my_final_profit +
-            '</strong></td>' +
-            '<td><strong>' + (isLoss ? 'صافي الخسارة' : 'صافي الربح − حصة الشريك') + '</strong></td>' +
-        '</tr>';
-
-        tbody.html(html);
-        $('#partnersPill').text('3 بنود');
+        $.each(tabs, function (i, t) {
+            var res = data[t.key];
+            var err = !res || !res.success;
+            var badge = err ? '<span class="tab-badge" style="background:#fee2e2;color:#dc2626">خطأ</span>' : '';
+            html += '<button class="rpt-tab ' + (err ? 'error' : '') + '" data-tab="' + t.key + '">' +
+                '<i class="icon ' + t.icon + '"></i><span>' + t.label + '</span>' + badge + '</button>';
+        });
+        $('#tabsBar').html(html);
     },
 
-    renderReceiving: function (rows) {
-        var tbody = $('#receivingBody');
-        $('#receivingPill').text(rows.length + ' سجل');
-        if (!rows.length) {
-            tbody.html('<tr><td colspan="5" class="rpt-empty">لا توجد بيانات</td></tr>');
+    switchTab: function (tab) {
+        this.activeTab = tab;
+        $('.rpt-tab').removeClass('active');
+        $('.rpt-tab[data-tab="' + tab + '"]').addClass('active');
+        $('.rpt-tab-panel').removeClass('active');
+        $('#tab-' + tab).addClass('active');
+    },
+
+    renderStationTab: function (res, rate) {
+        var el = $('#tab-station');
+        if (!res || !res.success) {
+            el.html('<div class="rpt-error"><i class="icon icon-exclamation-triangle"></i> ' + (res && res.message ? res.message : 'فشل الاتصال بالمشروع') + '</div>');
             return;
         }
-        var html = '';
-        $.each(rows, function (i, r) {
-            html += '<tr>' +
-                '<td>' + (i + 1) + '</td>' +
-                '<td><strong>' + reports.e(r.name) + '</strong></td>' +
-                '<td>' + reports.e(r.purchase_date) + '</td>' +
-                '<td style="color:#059669;"><strong>' + r.total_price + '</strong></td>' +
-                '<td>' + reports.e(r.note) + '</td>' +
-            '</tr>';
-        });
-        tbody.html(html);
+        var d = res.data;
+        var im = d.incoming_money || {};
+        var ge = d.general_expenses || {};
+        var fp = d.final_profit || {};
+
+        var html = '<div class="rpt-kpis">' +
+            '<div class="rpt-kpi"><div class="rpt-kpi-top"><span class="rpt-kpi-label">Pereyê Hatî</span><span class="rpt-kpi-icon rpt-blue"><i class="icon icon-coins"></i></span></div><div class="rpt-kpi-value">' + (im.total_sales || '0.00') + '</div><div class="rpt-kpi-hint">ل.س</div></div>' +
+            '<div class="rpt-kpi"><div class="rpt-kpi-top"><span class="rpt-kpi-label">Meaş</span><span class="rpt-kpi-icon rpt-indigo"><i class="icon icon-users"></i></span></div><div class="rpt-kpi-value">' + (ge.salaries || '0.00') + '</div><div class="rpt-kpi-hint">ل.س</div></div>' +
+            '<div class="rpt-kpi"><div class="rpt-kpi-top"><span class="rpt-kpi-label">Xercên Malzeman</span><span class="rpt-kpi-icon rpt-orange"><i class="icon icon-shopping-cart"></i></span></div><div class="rpt-kpi-value">' + (ge.purchases || '0.00') + '</div><div class="rpt-kpi-hint">ل.س</div></div>' +
+            '<div class="rpt-kpi" style="background:linear-gradient(135deg,#ecfdf5,#d1fae5);border-right:4px solid #059669;"><div class="rpt-kpi-top"><span class="rpt-kpi-label">FEYDA DAWÎ</span><span class="rpt-kpi-icon rpt-emerald"><i class="icon icon-trophy"></i></span></div><div class="rpt-kpi-value" style="color:#047857">' + (fp.net_profit || '0.00') + '</div><div class="rpt-kpi-hint">ل.س</div></div>' +
+            '</div>';
+
+        if (d.purchases_details && d.purchases_details.length > 0) {
+            html += '<div class="rpt-card"><div class="rpt-card-head"><h3><i class="icon icon-list-ul"></i> Xercên Malzeman — Details</h3><span class="rpt-pill">' + d.purchases_details.length + '</span></div>' +
+                '<div class="rpt-table-wrap"><table class="rpt-table"><thead><tr><th>#</th><th>Malzeme</th><th>Dabînker</th><th>Biha</th><th>Giştî</th><th>Dîrok</th></tr></thead><tbody>';
+            $.each(d.purchases_details, function (i, r) {
+                html += '<tr><td>' + (i + 1) + '</td><td>' + generalReports.esc(r.material) + '</td><td>' + generalReports.esc(r.supplier) + '</td><td>' + r.unit_price + '</td><td class="rpt-pos">' + r.total_price + '</td><td>' + generalReports.esc(r.purchase_date) + '</td></tr>';
+            });
+            html += '</tbody></table></div></div>';
+        }
+        if (d.salaries_details && d.salaries_details.length > 0) {
+            html += '<div class="rpt-card"><div class="rpt-card-head"><h3><i class="icon icon-users"></i> Meaş — Details</h3><span class="rpt-pill">' + d.salaries_details.length + '</span></div>' +
+                '<div class="rpt-table-wrap"><table class="rpt-table"><thead><tr><th>#</th><th>Karker</th><th>Bingeh</th><th>Kêmkirin</th><th>Zêdekirin</th><th>Paqij</th></tr></thead><tbody>';
+            $.each(d.salaries_details, function (i, r) {
+                html += '<tr><td>' + (i + 1) + '</td><td>' + generalReports.esc(r.employee) + '</td><td>' + r.basic_salary + '</td><td class="rpt-neg">' + r.deductions + '</td><td class="rpt-pos">' + r.rewards + '</td><td class="rpt-pos"><strong>' + r.net_salary + '</strong></td></tr>';
+            });
+            html += '</tbody></table></div></div>';
+        }
+        el.html(html);
     },
 
-    renderSpend: function (rows) {
-        var tbody = $('#spendBody');
-        $('#spendPill').text(rows.length + ' سجل');
-        if (!rows.length) {
-            tbody.html('<tr><td colspan="5" class="rpt-empty">لا توجد بيانات</td></tr>');
+    renderSewingTab: function (res) {
+        var el = $('#tab-sewing');
+        if (!res || !res.success) {
+            el.html('<div class="rpt-error"><i class="icon icon-exclamation-triangle"></i> ' + (res && res.message ? res.message : 'فشل الاتصال بالمشروع') + '</div>');
             return;
         }
-        var html = '';
-        $.each(rows, function (i, r) {
-            html += '<tr>' +
-                '<td>' + (i + 1) + '</td>' +
-                '<td><strong>' + reports.e(r.name) + '</strong></td>' +
-                '<td>' + reports.e(r.purchase_date) + '</td>' +
-                '<td style="color:#dc2626;"><strong>' + r.total_price + '</strong></td>' +
-                '<td>' + reports.e(r.note) + '</td>' +
-            '</tr>';
-        });
-        tbody.html(html);
+        var d = res.data, s = d.summary || {};
+        var html = '<div class="rpt-kpis">' +
+            '<div class="rpt-kpi"><div class="rpt-kpi-top"><span class="rpt-kpi-label">Pereyê Hatî</span><span class="rpt-kpi-icon rpt-blue"><i class="icon icon-coins"></i></span></div><div class="rpt-kpi-value">$' + (s.total_sales || '0.00') + '</div><div class="rpt-kpi-hint">USD</div></div>' +
+            '<div class="rpt-kpi"><div class="rpt-kpi-top"><span class="rpt-kpi-label">Meaş</span><span class="rpt-kpi-icon rpt-indigo"><i class="icon icon-users"></i></span></div><div class="rpt-kpi-value">$' + (s.total_salaries || '0.00') + '</div><div class="rpt-kpi-hint">USD</div></div>' +
+            '<div class="rpt-kpi"><div class="rpt-kpi-top"><span class="rpt-kpi-label">Para Rêveber</span><span class="rpt-kpi-icon rpt-violet"><i class="icon icon-percent"></i></span></div><div class="rpt-kpi-value">$' + (s.manager_share || '0.00') + '</div><div class="rpt-kpi-hint">25%</div></div>' +
+            '<div class="rpt-kpi" style="background:linear-gradient(135deg,#ecfdf5,#d1fae5);border-right:4px solid #059669;"><div class="rpt-kpi-top"><span class="rpt-kpi-label">FEYDA DAWÎ</span><span class="rpt-kpi-icon rpt-emerald"><i class="icon icon-trophy"></i></span></div><div class="rpt-kpi-value" style="color:#047857">$' + (s.net_profit_after_manager || s.net_after_manager || s.net_profit || '0.00') + '</div><div class="rpt-kpi-hint">USD</div></div>' +
+            '</div>';
+        if (d.orders && d.orders.length > 0) {
+            html += '<div class="rpt-card"><div class="rpt-card-head"><h3><i class="icon icon-list-ul"></i> Orders — Details</h3><span class="rpt-pill">' + d.orders.length + '</span></div>' +
+                '<div class="rpt-table-wrap"><table class="rpt-table"><thead><tr><th>#</th><th>Mişterî</th><th>Model</th><th>Biha</th><th>Biha Firotin</th><th>Daye</th><th>Dimîne</th></tr></thead><tbody>';
+            $.each(d.orders, function (i, r) {
+                html += '<tr><td>' + (i + 1) + '</td><td>' + generalReports.esc(r.customer) + '</td><td>' + generalReports.esc(r.model) + '</td><td>' + r.quantity + '</td><td class="rpt-pos">' + r.selling_price + '</td><td>' + r.total_paid + '</td><td class="rpt-neg">' + r.remaining + '</td></tr>';
+            });
+            html += '</tbody></table></div></div>';
+        }
+        el.html(html);
     },
 
-    renderChart: function (chart) {
-        var canvas = document.getElementById('constructionsChart');
-        if (!canvas || typeof Chart === 'undefined') return;
-        if (this.chartInstance) { this.chartInstance.destroy(); this.chartInstance = null; }
+    renderPrinterTab: function (res) {
+        var el = $('#tab-printer');
+        if (!res || !res.success) {
+            el.html('<div class="rpt-error"><i class="icon icon-exclamation-triangle"></i> ' + (res && res.message ? res.message : 'فشل الاتصال بالمشروع') + '</div>');
+            return;
+        }
+        var d = res.data, s = d.summary || {};
+        var html = '<div class="rpt-kpis">' +
+            '<div class="rpt-kpi"><div class="rpt-kpi-top"><span class="rpt-kpi-label">Pereyê Hatî</span><span class="rpt-kpi-icon rpt-blue"><i class="icon icon-coins"></i></span></div><div class="rpt-kpi-value">$' + (s.total_sales || '0.00') + '</div><div class="rpt-kpi-hint">USD</div></div>' +
+            '<div class="rpt-kpi"><div class="rpt-kpi-top"><span class="rpt-kpi-label">Meaş</span><span class="rpt-kpi-icon rpt-indigo"><i class="icon icon-users"></i></span></div><div class="rpt-kpi-value">$' + (s.total_salaries || '0.00') + '</div><div class="rpt-kpi-hint">USD</div></div>' +
+            '<div class="rpt-kpi"><div class="rpt-kpi-top"><span class="rpt-kpi-label">Xercên Malzeman</span><span class="rpt-kpi-icon rpt-orange"><i class="icon icon-boxes-stacked"></i></span></div><div class="rpt-kpi-value">$' + (s.total_raw || '0.00') + '</div><div class="rpt-kpi-hint">USD</div></div>' +
+            '<div class="rpt-kpi" style="background:linear-gradient(135deg,#ecfdf5,#d1fae5);border-right:4px solid #059669;"><div class="rpt-kpi-top"><span class="rpt-kpi-label">FEYDA DAWÎ</span><span class="rpt-kpi-icon rpt-emerald"><i class="icon icon-trophy"></i></span></div><div class="rpt-kpi-value" style="color:#047857">$' + (s.net_profit || '0.00') + '</div><div class="rpt-kpi-hint">USD</div></div>' +
+            '</div>';
+        if (d.orders && d.orders.length > 0) {
+            html += '<div class="rpt-card"><div class="rpt-card-head"><h3><i class="icon icon-list-ul"></i> Orders — Details</h3><span class="rpt-pill">' + d.orders.length + '</span></div>' +
+                '<div class="rpt-table-wrap"><table class="rpt-table"><thead><tr><th>#</th><th>Mişterî</th><th>Biha</th><th>Biha Firotin</th><th>Daye</th><th>Dimîne</th></tr></thead><tbody>';
+            $.each(d.orders, function (i, r) {
+                html += '<tr><td>' + (i + 1) + '</td><td>' + generalReports.esc(r.customer) + '</td><td>' + r.quantity + '</td><td class="rpt-pos">' + r.selling_price + '</td><td>' + r.total_paid + '</td><td class="rpt-neg">' + r.remaining + '</td></tr>';
+            });
+            html += '</tbody></table></div></div>';
+        }
+        el.html(html);
+    },
 
-        this.chartInstance = new Chart(canvas.getContext('2d'), {
-            type: 'bar',
-            data: {
-                labels: chart.labels,
-                datasets: [
-                    { label: 'الوارد', data: chart.receiving, backgroundColor: '#10b981', borderRadius: 6 },
-                    { label: 'الصادر', data: chart.spend,     backgroundColor: '#ef4444', borderRadius: 6 }
-                ]
-            },
-            options: {
-                responsive: true, maintainAspectRatio: false,
-                plugins: { legend: { position: 'top' } },
-                scales: {
-                    y: { beginAtZero: true, grid: { color: '#f3f5f8' } },
-                    x: { grid: { display: false } }
-                }
-            }
-        });
+    renderConstructionsTab: function (res) {
+        var el = $('#tab-constructions');
+        if (!res || !res.success) {
+            el.html('<div class="rpt-error"><i class="icon icon-exclamation-triangle"></i> ' + (res && res.message ? res.message : 'فشل الاتصال بالمشروع') + '</div>');
+            return;
+        }
+        var d = res.data, s = d.summary || {};
+        var html = '<div class="rpt-kpis">' +
+            '<div class="rpt-kpi"><div class="rpt-kpi-top"><span class="rpt-kpi-label">Pereyê Hatî</span><span class="rpt-kpi-icon rpt-blue"><i class="icon icon-coins"></i></span></div><div class="rpt-kpi-value">$' + (s.total_receiving || '0.00') + '</div><div class="rpt-kpi-hint">USD</div></div>' +
+            '<div class="rpt-kpi"><div class="rpt-kpi-top"><span class="rpt-kpi-label">Xerc</span><span class="rpt-kpi-icon rpt-rose"><i class="icon icon-shopping-bag"></i></span></div><div class="rpt-kpi-value">$' + (s.total_spend || '0.00') + '</div><div class="rpt-kpi-hint">USD</div></div>' +
+            '<div class="rpt-kpi"><div class="rpt-kpi-top"><span class="rpt-kpi-label">Para Hevpare kar</span><span class="rpt-kpi-icon rpt-violet"><i class="icon icon-percent"></i></span></div><div class="rpt-kpi-value">$' + (s.partner_share || '0.00') + '</div><div class="rpt-kpi-hint">' + (s.partner_pct || 50) + '%</div></div>' +
+            '<div class="rpt-kpi" style="background:linear-gradient(135deg,#ecfdf5,#d1fae5);border-right:4px solid #059669;"><div class="rpt-kpi-top"><span class="rpt-kpi-label">FEYDA DAWÎ</span><span class="rpt-kpi-icon rpt-emerald"><i class="icon icon-trophy"></i></span></div><div class="rpt-kpi-value" style="color:#047857">$' + (s.my_final_profit || '0.00') + '</div><div class="rpt-kpi-hint">USD</div></div>' +
+            '</div>';
+        if (d.receiving && d.receiving.length > 0) {
+            html += '<div class="rpt-card"><div class="rpt-card-head"><h3><i class="icon icon-arrow-down"></i> Hatî — Details</h3><span class="rpt-pill">' + d.receiving.length + '</span></div>' +
+                '<div class="rpt-table-wrap"><table class="rpt-table"><thead><tr><th>#</th><th>Nav</th><th>Biha</th><th>Dîrok</th></tr></thead><tbody>';
+            $.each(d.receiving, function (i, r) {
+                html += '<tr><td>' + (i + 1) + '</td><td>' + generalReports.esc(r.name) + '</td><td class="rpt-pos"><strong>$' + r.total_price + '</strong></td><td>' + generalReports.esc(r.purchase_date) + '</td></tr>';
+            });
+            html += '</tbody></table></div></div>';
+        }
+        if (d.spend && d.spend.length > 0) {
+            html += '<div class="rpt-card"><div class="rpt-card-head"><h3><i class="icon icon-arrow-up"></i> Derket — Details</h3><span class="rpt-pill">' + d.spend.length + '</span></div>' +
+                '<div class="rpt-table-wrap"><table class="rpt-table"><thead><tr><th>#</th><th>Nav</th><th>Biha</th><th>Dîrok</th></tr></thead><tbody>';
+            $.each(d.spend, function (i, r) {
+                html += '<tr><td>' + (i + 1) + '</td><td>' + generalReports.esc(r.name) + '</td><td class="rpt-neg"><strong>$' + r.total_price + '</strong></td><td>' + generalReports.esc(r.purchase_date) + '</td></tr>';
+            });
+            html += '</tbody></table></div></div>';
+        }
+        el.html(html);
+    },
+
+    // ============================================================
+    //  EXTRACT helpers (unified)
+    // ============================================================
+    extractStation: function (res, rate) {
+        if (!res || !res.success) return null;
+        var d = res.data || {}, ge = d.general_expenses || {}, fp = d.final_profit || {}, im = d.incoming_money || {};
+        var sales = this.num(im.total_sales_raw || im.total_sales);
+        var salaries = this.num(ge.salaries);
+        var materials = this.num(ge.purchases);
+        var costOfGoods = this.num(ge.cost_of_goods);
+        var generalTotal = this.num(ge.total_raw || ge.total);
+        var netProfit = this.num(fp.net_profit_raw || fp.net_profit);
+        return {
+            sales: sales, salaries: salaries, materials: materials,
+            otherExpenses: costOfGoods, generalTotal: generalTotal,
+            netProfit: netProfit, finalProfit: netProfit,
+            share: 0, shareLabel: '', sharePct: 0,
+            salesUsd: sales / rate, salariesUsd: salaries / rate,
+            materialsUsd: materials / rate, otherExpensesUsd: costOfGoods / rate,
+            generalTotalUsd: generalTotal / rate,
+            netProfitUsd: netProfit / rate, finalProfitUsd: netProfit / rate
+        };
+    },
+
+    extractSewing: function (res) {
+        if (!res || !res.success) return null;
+        var d = res.data || {}, s = d.summary || {};
+        var sales = this.num(s.total_sales_raw || s.total_sales);
+        var salaries = this.num(s.total_salaries);
+        var materials = this.num(s.total_purchases);
+        var costs = this.num(s.total_costs);
+        var expenses = this.num(s.total_expenses);
+        var netProfit = this.num(s.net_profit);
+        var managerShare = this.num(s.manager_share_net_profit || s.manager_share) || (netProfit * 0.25);
+        var finalProfit = this.num(s.net_profit_after_manager || s.net_after_manager) || (netProfit - managerShare);
+        return {
+            sales: sales, salaries: salaries, materials: materials,
+            otherExpenses: costs + expenses, generalTotal: costs + expenses + salaries,
+            netProfit: netProfit, finalProfit: finalProfit,
+            share: managerShare, shareLabel: 'Para Rêveber', sharePct: 25,
+            salesUsd: sales, salariesUsd: salaries, materialsUsd: materials,
+            otherExpensesUsd: costs + expenses, generalTotalUsd: costs + expenses + salaries,
+            netProfitUsd: netProfit, finalProfitUsd: finalProfit
+        };
+    },
+
+    extractPrinter: function (res) {
+        if (!res || !res.success) return null;
+        var d = res.data || {}, s = d.summary || {};
+        var sales = this.num(s.total_sales_raw || s.total_sales);
+        var salaries = this.num(s.total_salaries);
+        var materials = this.num(s.total_raw);
+        var costs = this.num(s.total_costs);
+        var wastes = this.num(s.total_wastes);
+        var expenses = this.num(s.total_expenses);
+        var netProfit = this.num(s.net_profit);
+        return {
+            sales: sales, salaries: salaries, materials: materials,
+            otherExpenses: costs + wastes + expenses,
+            generalTotal: costs + wastes + expenses + salaries,
+            netProfit: netProfit, finalProfit: netProfit,
+            share: 0, shareLabel: '', sharePct: 0,
+            salesUsd: sales, salariesUsd: salaries, materialsUsd: materials,
+            otherExpensesUsd: costs + wastes + expenses,
+            generalTotalUsd: costs + wastes + expenses + salaries,
+            netProfitUsd: netProfit, finalProfitUsd: netProfit
+        };
+    },
+
+    extractConstructions: function (res) {
+        if (!res || !res.success) return null;
+        var d = res.data || {}, s = d.summary || {};
+        var sales = this.num(s.total_receiving_raw || s.total_receiving);
+        var spend = this.num(s.total_spend_raw || s.total_spend);
+        var netProfit = this.num(s.net_profit_raw || s.net_profit);
+        var partnerShare = this.num(s.partner_share_raw || s.partner_share);
+        var finalProfit = this.num(s.my_final_profit_raw || s.my_final_profit);
+        var partnerPct = s.partner_pct || 50;
+        return {
+            sales: sales, salaries: 0, materials: spend,
+            otherExpenses: 0, generalTotal: spend,
+            netProfit: netProfit, finalProfit: finalProfit,
+            share: partnerShare, shareLabel: 'Para Hevpare kar', sharePct: partnerPct,
+            salesUsd: sales, salariesUsd: 0, materialsUsd: spend,
+            otherExpensesUsd: 0, generalTotalUsd: spend,
+            netProfitUsd: netProfit, finalProfitUsd: finalProfit
+        };
     },
 
     // ============================================================
     //  PRINT — Rapora Yekgirtî (Kurmancî)
     // ============================================================
     printReport: function () {
-        var data = this.currentData;
-        if (!data) { this.toast('لا توجد بيانات للطباعة', 'error'); return; }
+        if (!this.currentData) { alert('Daneyên tune — pêşî "تحديث" bitikîne'); return; }
+        var html = this.buildPrintDocument(this.currentData);
+        $('#printBody').html(html);
+        $('#printModal').addClass('active');
+    },
 
-        var s = data.summary;
+    closePrint: function () {
+        $('#printModal').removeClass('active');
+    },
+
+    buildPrintDocument: function (data) {
+        var rate = parseFloat(data.rate) || 15000;
+        var period = data.period || {};
         var now = new Date().toLocaleString('en-GB');
-        var period = data.period.start + ' → ' + data.period.end;
-        var isLoss = s.is_loss;
 
-        var money = function (v) {
-            if (v == null || v === '') return '$0.00';
-            var str = String(v).trim();
-            if (str.indexOf('-') === 0) {
-                return '-$' + str.substring(1);
+        var st = this.extractStation(data.station, rate);
+        var sw = this.extractSewing(data.sewing);
+        var pr = this.extractPrinter(data.printer);
+        var co = this.extractConstructions(data.constructions);
+
+        // Grand totals USD
+        var totalFinalUsd = 0, totalNetUsd = 0, totalShareUsd = 0, totalSalesUsd = 0;
+        [st, sw, pr, co].forEach(function (item) {
+            if (item) {
+                totalSalesUsd += item.salesUsd || 0;
+                totalNetUsd += item.netProfitUsd || 0;
+                totalShareUsd += (item.share / (item.currency === 'SYP' ? rate : 1)) || 0;
+                totalFinalUsd += item.finalProfitUsd || 0;
             }
-            return '$' + str;
-        };
+        });
+
+        // Fix: convert share for station if any (station has share=0 so no issue)
+        // For share, we need to convert SYP shares to USD
+        totalShareUsd = 0;
+        if (st && st.share) totalShareUsd += st.share / rate;
+        if (sw && sw.share) totalShareUsd += sw.share;
+        if (pr && pr.share) totalShareUsd += pr.share;
+        if (co && co.share) totalShareUsd += co.share;
+
+        var isLoss = totalFinalUsd < 0;
+        var totalFinalSyp = totalFinalUsd * rate;
+        var totalNetSyp = totalNetUsd * rate;
 
         var html = '<div class="rpt-doc" dir="ltr">';
 
-        // Header
-        html +=
-            '<header class="rpt-doc-head">' +
-                '<div class="rpt-doc-brand">' +
-                    '<div class="rpt-doc-logo"><i class="icon icon-chart-pie"></i></div>' +
-                    '<div><h2>Raporê Avahiyan</h2></div>' +
-                '</div>' +
-                '<div class="rpt-doc-meta">' +
-                    '<h3>Raporê Hatî û Derketî — Hevkarî</h3>' +
-                    '<div class="rpt-doc-meta-row">' +
-                        '<span><i class="icon icon-calendar"></i> ' + period + '</span>' +
-                        '<span><i class="icon icon-clock"></i> ' + now + '</span>' +
-                    '</div>' +
-                '</div>' +
-            '</header>';
-
-        // Hero
-        html +=
-            '<div class="rpt-doc-hero' + (isLoss ? ' hero-neg' : '') + '">' +
+        // Head
+        html += '<header class="rpt-doc-head">' +
+            '<div class="rpt-doc-brand">' +
+                '<div class="rpt-doc-logo"><i class="icon icon-chart-pie"></i></div>' +
                 '<div>' +
-                    '<div class="hero-label">FEYDA DAWÎ</div>' +
-                    '<div class="hero-value">' + money(s.my_final_profit) + '</div>' +
+                    '<h2>Rapora Yekgirtî</h2>' +
+                    '<p>Kompanya Jêr — Hemû Proje</p>' +
                 '</div>' +
-                '<div class="hero-sub">' +
-                    '<span>Feyda Giştî: <strong>' + money(s.net_profit) + '</strong></span>' +
-                    '<span style="margin-left:12px;">Para Hevpare kar: <strong>' + money(s.partner_share) + '</strong></span>' +
+            '</div>' +
+            '<div class="rpt-doc-meta">' +
+                '<h3>' + this.periodLabelKurmancî(period) + '</h3>' +
+                '<div class="rpt-doc-meta-row">' +
+                    '<span><i class="icon icon-calendar"></i> ' + (period.start || '-') + ' → ' + (period.end || '-') + '</span>' +
+                    '<span><i class="icon icon-exchange-alt"></i> 1 Dolar = ' + rate.toLocaleString() + ' Lîreya Sûriyeyê</span>' +
+                    '<span><i class="icon icon-clock"></i> ' + now + '</span>' +
                 '</div>' +
-            '</div>';
+            '</div>' +
+        '</header>';
 
-        // KPIs
-        html +=
-            '<section class="rpt-doc-section">' +
-                '<h4 class="rpt-doc-title"><i class="icon icon-coins"></i> Raporê Giştî</h4>' +
-                '<div class="rpt-doc-kpis">' +
-                    '<div class="rpt-kpi-card kpi-profit"><span class="kpi-lbl">Pereyê Hatî</span><strong class="kpi-val">' + money(s.total_receiving) + '</strong><span class="kpi-sub">' + s.receiving_count + ' qeyd</span></div>' +
-                    '<div class="rpt-kpi-card kpi-cost"><span class="kpi-lbl">Pere diçin (Mesrefa)</span><strong class="kpi-val">' + money(s.total_spend) + '</strong><span class="kpi-sub">' + s.spend_count + ' qeyd</span></div>' +
-                    '<div class="rpt-kpi-card kpi-info"><span class="kpi-lbl">Feyda Giştî</span><strong class="kpi-val">' + money(s.net_profit) + '</strong><span class="kpi-sub">Hatî − Derketî</span></div>' +
-                    '<div class="rpt-kpi-card kpi-partner"><span class="kpi-lbl">Para Hevpare kar (' + s.partner_pct + '%)</span><strong class="kpi-val">' + money(s.partner_share) + '</strong><span class="kpi-sub">Tê kêmkirin</span></div>' +
-                '</div>' +
-            '</section>';
+        // HERO — FEYDA DAWÎ GRAND TOTAL
+        html += '<div class="rpt-doc-hero' + (isLoss ? ' hero-neg' : '') + '">' +
+            '<div>' +
+                '<div class="hero-label">FEYDA DAWÎ — HEMÛ PROJE</div>' +
+                '<div class="hero-value">' + (isLoss ? '-' : '') + '$' + this.fmt(Math.abs(totalFinalUsd)) + '</div>' +
+            '</div>' +
+            '<div class="hero-sub">' +
+                '<span><strong>' + this.fmt(Math.abs(totalFinalSyp)) + ' ل.س</strong></span>' +
+                '<span><strong>Feyda Giştî: $' + this.fmt(totalNetUsd) + '</strong></span>' +
+                '<span><strong>Koma Firotin: $' + this.fmt(totalSalesUsd) + '</strong></span>' +
+            '</div>' +
+        '</div>';
 
-        // Parvekirina Feydayê
-        html +=
-            '<section class="rpt-doc-section">' +
-                '<h4 class="rpt-doc-title"><i class="icon icon-users"></i> Parvekirina Feydayê</h4>' +
-                '<table class="rpt-doc-table rpt-doc-partners">' +
-                    '<thead><tr>' +
-                        '<th>#</th><th>Nav</th><th>PARA</th>' +
-                    '</tr></thead><tbody>' +
+        // SECTIONS — each with Hesabê Dawî table
+        html += this.buildProjectHesabeDawi('Îstgeha Benzînê', 'icon-gas-pump', st, true, rate);
+        html += this.buildProjectHesabeDawi('Dûzkirin', 'icon-cut', sw, false, rate);
+        html += this.buildProjectHesabeDawi('Çapker', 'icon-print', pr, false, rate);
+        html += this.buildProjectHesabeDawi('Avakirin', 'icon-building', co, false, rate);
 
-                    '<tr>' +
-                        '<td>1</td>' +
-                        '<td><strong>Feyda Giştî</strong></td>' +
-                        '<td class="' + (isLoss ? 'cell-neg' : 'cell-pos') + '"><strong>' + money(s.net_profit) + '</strong></td>' +
-                    '</tr>' +
+        // GRAND FINAL TABLE
+        html += this.buildGrandFinalTable(st, sw, pr, co, rate);
 
-                    '<tr>' +
-                        '<td>2</td>' +
-                        '<td><strong>Para Hevpare kar</strong> <span class="ref-tag">(Tê kêmkirin)</span></td>' +
-                        '<td class="cell-neg"><strong>' + money(isLoss ? s.partner_loss : s.partner_share) + '</strong></td>' +
-                    '</tr>' +
+        // Foot
+        html += '<footer class="rpt-doc-foot">' +
+            '<span>Kompanya Jêr — Sîstema Rapora Yekgirtî © ' + new Date().getFullYear() + '</span>' +
+            '<span>' + now + '</span>' +
+        '</footer>';
 
-                    '<tr class="row-total" style="background:#f0fdf4 !important;border-top:2px solid #059669 !important;">' +
-                        '<td>3</td>' +
-                        '<td><strong>FEYDA DAWÎ</strong></td>' +
-                        '<td class="' + (isLoss ? 'cell-neg' : 'cell-final') + '"><strong style="font-size:14px;">' + money(s.my_final_profit) + '</strong></td>' +
-                    '</tr>' +
-
-                    '</tbody></table>' +
-            '</section>';
-
-        // Hesabê Dawî
-        html +=
-            '<section class="rpt-doc-section">' +
-                '<h4 class="rpt-doc-title"><i class="icon icon-coins"></i> Hesabê Dawî</h4>' +
-                '<table class="rpt-doc-table rpt-doc-final">' +
-                    '<thead><tr><th>Nav</th><th>Hat</th><th>Derket</th><th>Feyda DAWÎ</th></tr></thead><tbody>' +
-
-                    '<tr>' +
-                        '<td><strong>Pereyê Hatî</strong></td>' +
-                        '<td class="cell-pos">' + money(s.total_receiving) + '</td>' +
-                        '<td>—</td>' +
-                        '<td class="cell-pos">' + money(s.total_receiving) + '</td>' +
-                    '</tr>' +
-
-                    '<tr>' +
-                        '<td><strong>Pere diçin (Mesrefa)</strong></td>' +
-                        '<td>—</td>' +
-                        '<td class="cell-neg">' + money(s.total_spend) + '</td>' +
-                        '<td class="cell-neg">-' + money(s.total_spend) + '</td>' +
-                    '</tr>' +
-
-                    '<tr class="row-total">' +
-                        '<td><strong>GİŞTÎ — Feyda Giştî</strong></td>' +
-                        '<td class="cell-pos"><strong>' + money(s.total_receiving) + '</strong></td>' +
-                        '<td class="cell-neg"><strong>' + money(s.total_spend) + '</strong></td>' +
-                        '<td class="cell-final"><strong>' + money(s.net_profit) + '</strong></td>' +
-                    '</tr>' +
-
-                    '<tr class="row-ref row-ref-partner">' +
-                        '<td colspan="2"><strong>👥 Para Hevpare kar (' + s.partner_pct + '%)</strong> <span class="ref-tag">(Tê kêmkirin)</span></td>' +
-                        '<td colspan="2" class="ref-val" style="color:#5b21b6;border-right:3px solid #7c3aed;">- ' + money(isLoss ? s.partner_loss : s.partner_share) + '</td>' +
-                    '</tr>' +
-
-                    '<tr class="row-ref row-ref-myfinal">' +
-                        '<td colspan="2"><strong>🏆 FEYDA DAWÎ</strong></td>' +
-                        '<td colspan="2" class="ref-val" style="color:#065f46;border-right:3px solid #059669;">' + money(s.my_final_profit) + '</td>' +
-                    '</tr>' +
-
-                    '</tbody></table>' +
-            '</section>';
-
-        html += '<footer class="rpt-doc-foot"><span>Jaber Constructions © ' + new Date().getFullYear() + '</span><span>' + now + '</span></footer>';
         html += '</div>';
-
-        var win = window.open('', '_blank', 'width=900,height=700,scrollbars=yes,resizable=yes');
-        if (!win) { this.toast('الرجاء السماح بالنوافذ المنبثقة', 'error'); return; }
-
-        win.document.write(
-            '<!DOCTYPE html><html dir="ltr" lang="ku"><head>' +
-            '<meta charset="UTF-8"><title>Rapor</title>' +
-            '<style>' + this.printStyles() + '</style>' +
-            '</head><body>' + html + '</body></html>'
-        );
-        win.document.close();
-        win.onload = function () { setTimeout(function () { win.focus(); win.print(); }, 400); };
+        return html;
     },
 
-    printStyles: function () {
-        return [
-            '@page { size: A4; margin: 10mm; }',
-            '* { box-sizing: border-box; }',
-            'body { margin:0; padding:0; background:#fff; font-family:"Segoe UI",Tahoma,sans-serif; color:#1f2937; }',
-            '.rpt-doc { padding:10px; max-width:210mm; margin:0 auto; font-size:11px; line-height:1.5; }',
-
-            '.rpt-doc-head { display:flex; justify-content:space-between; align-items:flex-start; padding-bottom:14px; border-bottom:2px solid #111827; margin-bottom:16px; gap:20px; }',
-            '.rpt-doc-brand { display:flex; align-items:center; gap:10px; }',
-            '.rpt-doc-logo { width:44px; height:44px; border-radius:10px; background:linear-gradient(135deg,#111827,#374151); color:#fbbf24; display:flex; align-items:center; justify-content:center; font-size:20px; }',
-            '.rpt-doc-brand h2 { margin:0; font-size:17px; font-weight:800; }',
-            '.rpt-doc-meta h3 { margin:0 0 5px; font-size:14px; }',
-            '.rpt-doc-meta-row { font-size:10px; color:#6b7280; display:flex; flex-direction:column; gap:3px; text-align:left; }',
-
-            '.rpt-doc-hero { background:linear-gradient(135deg,#065f46,#047857); color:#fff; padding:16px 20px; border-radius:10px; margin-bottom:18px; display:flex; justify-content:space-between; align-items:center; }',
-            '.rpt-doc-hero.hero-neg { background:linear-gradient(135deg,#991b1b,#dc2626); }',
-            '.rpt-doc-hero .hero-label { font-size:10px; text-transform:uppercase; letter-spacing:.1em; opacity:.85; }',
-            '.rpt-doc-hero .hero-value { font-size:26px; font-weight:900; margin-top:4px; }',
-            '.rpt-doc-hero .hero-sub { font-size:10px; }',
-            '.rpt-doc-hero .hero-sub strong { background:rgba(255,255,255,.15); padding:2px 8px; border-radius:4px; }',
-
-            '.rpt-doc-section { margin-bottom:16px; page-break-inside:avoid; }',
-            '.rpt-doc-title { font-size:11px; font-weight:800; text-transform:uppercase; letter-spacing:.05em; margin:0 0 8px; padding-bottom:5px; border-bottom:1.5px solid #e5e7eb; display:flex; align-items:center; gap:6px; }',
-
-            '.rpt-doc-kpis { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; }',
-            '.rpt-kpi-card { padding:8px 10px; border:1px solid #e5e7eb; border-radius:6px; border-right:3px solid #6b7280; display:flex; flex-direction:column; gap:2px; }',
-            '.rpt-kpi-card .kpi-lbl { font-size:9px; color:#6b7280; text-transform:uppercase; letter-spacing:.04em; }',
-            '.rpt-kpi-card .kpi-val { font-size:13px; font-weight:800; color:#111827; }',
-            '.rpt-kpi-card .kpi-sub { display:block; font-size:8.5px; color:#92400e; font-weight:600; margin-top:3px; }',
-            '.kpi-info   { border-right-color:#3b82f6; }',
-            '.kpi-cost   { border-right-color:#dc2626; }',
-            '.kpi-profit { border-right-color:#059669; }',
-            '.kpi-partner { border-right-color:#7c3aed; }',
-
-            '.rpt-doc-table { width:100%; border-collapse:collapse; font-size:9.5px; border:1px solid #e5e7eb; border-radius:6px; overflow:hidden; }',
-            '.rpt-doc-table thead { background:#111827; }',
-            '.rpt-doc-table thead th { padding:6px 8px; text-align:left; font-size:8.5px; font-weight:700; color:#fbbf24; text-transform:uppercase; letter-spacing:.03em; }',
-            '.rpt-doc-table tbody td { padding:6px 8px; border-bottom:1px solid #f3f4f6; font-size:10px; }',
-            '.rpt-doc-table tbody tr:nth-child(even) { background:#fafbfc; }',
-            '.cell-pos { color:#059669; font-weight:700; }',
-            '.cell-neg { color:#dc2626; font-weight:700; }',
-            '.cell-info { color:#92400e; font-weight:800; }',
-
-            '.rpt-doc-partners { border:2px solid #111827; }',
-            '.rpt-doc-partners thead { background:#065f46; }',
-            '.rpt-doc-partners thead th { color:#fff; }',
-            '.rpt-doc-partners tbody tr:nth-child(even) { background:#f0fdf4; }',
-            '.rpt-doc-partners tbody td { padding:8px 10px; font-size:10.5px; }',
-            '.rpt-doc-partners tbody tr.row-total { background:#ecfdf5 !important; border-top:2px solid #059669; }',
-
-            '.rpt-doc-final { border:2px solid #111827; }',
-            '.rpt-doc-final tbody tr.row-total { background:#f0fdf4; border-top:2px solid #111827; }',
-            '.rpt-doc-final tbody td.cell-final { color:#065f46; font-size:12px; font-weight:900; }',
-            '.rpt-doc-final tbody tr.row-ref td { padding:9px 10px; font-size:10.5px; }',
-            '.rpt-doc-final tbody tr.row-ref .ref-tag { font-size:8.5px; color:#6b7280; font-weight:500; margin-left:4px; }',
-            '.rpt-doc-final tbody tr.row-ref .ref-val { text-align:center; font-weight:800; font-size:12px; letter-spacing:-.01em; }',
-            '.rpt-doc-final tbody tr.row-ref-partner { background:linear-gradient(90deg,#f5f3ff 0%,#ede9fe 100%) !important; border-top:2px dashed #7c3aed !important; border-bottom:2px dashed #7c3aed !important; }',
-            '.rpt-doc-final tbody tr.row-ref-myfinal { background:linear-gradient(90deg,#ecfdf5 0%,#d1fae5 100%) !important; border-top:2px solid #059669 !important; border-bottom:2px solid #059669 !important; }',
-            '.rpt-doc-final tbody tr.row-ref-myfinal .ref-val { color:#065f46; border-right:3px solid #059669; font-size:13px; }',
-
-            '.rpt-doc-foot { display:flex; justify-content:space-between; margin-top:16px; padding-top:8px; border-top:1px solid #e5e7eb; font-size:9px; color:#9ca3af; }',
-
-            '@media print { body { -webkit-print-color-adjust:exact !important; print-color-adjust:exact !important; } .rpt-doc-section { page-break-inside:avoid; } }'
-        ].join('\n');
-    },
-
-    exportCsv: function () {
-        var data = this.currentData;
-        if (!data) { this.toast('لا توجد بيانات', 'error'); return; }
-
-        var s = data.summary;
-
-        var rows = [
-            ['النوع', 'البيان', 'النسبة', 'المبلغ', 'ملاحظة']
-        ];
-
-        rows.push(['--- ملخص توزيع الأرباح ---', '', '', '', '']);
-        rows.push(['إجمالي الوارد', '', '', s.total_receiving, '']);
-        rows.push(['إجمالي الصادر', '', '', s.total_spend, '']);
-        rows.push(['صافي الربح', '', '100%', s.net_profit, 'الوارد − الصادر']);
-        rows.push(['حصة الشريك (تُخصم)', '', s.partner_pct + '%', s.partner_share, 'تُخصم من صافي الربح']);
-        rows.push(['فائدتي النهائية', '', (100 - s.partner_pct) + '%', s.my_final_profit, 'صافي الربح − حصة الشريك']);
-        rows.push(['--- تفاصيل الحركات ---', '', '', '', '']);
-
-        $.each(data.receiving || [], function (i, r) {
-            rows.push(['وارد', r.name, '', r.total_price, r.note]);
-        });
-        $.each(data.spend || [], function (i, r) {
-            rows.push(['صادر', r.name, '', r.total_price, r.note]);
-        });
-
-        var csv = '\uFEFF' + rows.map(function (row) {
-            return row.map(function (cell) { return '"' + String(cell).replace(/"/g, '""') + '"'; }).join(',');
-        }).join('\n');
-
-        var blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-        var link = document.createElement('a');
-        link.href = URL.createObjectURL(blob);
-        link.download = 'constructions_report_' + new Date().toISOString().slice(0, 10) + '.csv';
-        link.click();
-    },
-
-    e: function (s) {
-        return String(s == null ? '' : s)
-            .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-            .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
-    },
-
-    toast: function (msg, type) {
-        if (window.jQuery && $.oc && $.oc.flashMsg) {
-            $.oc.flashMsg({ text: msg, class: type === 'error' ? 'error' : 'success', interval: 3 });
-        } else {
-            alert(msg);
+    // ============================================================
+    //  Per-project Hesabê Dawî table
+    // ============================================================
+    buildProjectHesabeDawi: function (title, icon, data, isSyp, rate) {
+        if (!data) {
+            return '<div class="rpt-doc-section">' +
+                '<div class="rpt-doc-title"><i class="icon ' + icon + '"></i> ' + title + '</div>' +
+                '<div style="padding:14px;text-align:center;color:#9ca3af;background:#f9fafb;border:1px dashed #e5e7eb;border-radius:8px;font-size:11px;">Daneyên Tune</div>' +
+            '</div>';
         }
+
+        var self = this;
+        var rows = '';
+
+        var valCell = function (v, opts) {
+            opts = opts || {};
+            var sign = opts.sign || '';
+            var abs = Math.abs(v);
+            var cls = opts.cls || '';
+            if (isSyp) {
+                return '<td class="cell-num ' + cls + '">' +
+                    '<div class="val-main">' + sign + self.fmt(abs) + ' <span class="unit">ل.س</span></div>' +
+                    '<div class="val-sub">' + sign + '$' + self.fmt(abs / rate) + '</div>' +
+                '</td>';
+            }
+            return '<td class="cell-num ' + cls + '">' + sign + '$' + self.fmt(abs) + '</td>';
+        };
+
+        var emptyCell = '<td class="cell-num" style="text-align:center;color:#9ca3af;">—</td>';
+
+        // Row: Sales
+        rows += '<tr>' +
+            '<td><strong>Pereyê Hatî</strong></td>' +
+            valCell(data.sales, { cls: 'cell-pos' }) +
+            emptyCell +
+            valCell(data.sales, { cls: 'cell-pos', sign: '+' }) +
+        '</tr>';
+
+        // Salaries
+        if (data.salaries > 0) {
+            rows += '<tr class="row-sub">' +
+                '<td>↳ Meaş</td>' + emptyCell +
+                valCell(data.salaries, { cls: 'cell-neg' }) +
+                valCell(data.salaries, { cls: 'cell-neg', sign: '−' }) +
+            '</tr>';
+        }
+
+        // Materials
+        if (data.materials > 0) {
+            rows += '<tr class="row-sub">' +
+                '<td>↳ Xercên Malzeman</td>' + emptyCell +
+                valCell(data.materials, { cls: 'cell-neg' }) +
+                valCell(data.materials, { cls: 'cell-neg', sign: '−' }) +
+            '</tr>';
+        }
+
+        // Other expenses
+        if (data.otherExpenses > 0) {
+            rows += '<tr class="row-sub">' +
+                '<td>↳ Xercên Din</td>' + emptyCell +
+                valCell(data.otherExpenses, { cls: 'cell-neg' }) +
+                valCell(data.otherExpenses, { cls: 'cell-neg', sign: '−' }) +
+            '</tr>';
+        }
+
+        // GİŞTÎ — Feyda Giştî
+        var netCls = data.netProfit >= 0 ? 'cell-pos' : 'cell-neg';
+        var netSign = data.netProfit >= 0 ? '+' : '−';
+        rows += '<tr class="row-total">' +
+            '<td><strong>GİŞTÎ — Feyda Giştî</strong></td>' +
+            valCell(data.sales, { cls: 'cell-pos' }) +
+            valCell(data.generalTotal, { cls: 'cell-neg' }) +
+            valCell(data.netProfit, { cls: netCls, sign: netSign }) +
+        '</tr>';
+
+        // Share
+        if (data.share !== 0) {
+            var shareCell;
+            if (isSyp) {
+                shareCell = '<td colspan="2" class="ref-val">' +
+                    '<div class="val-main" style="color:#5b21b6;">− ' + self.fmt(Math.abs(data.share)) + ' <span class="unit">ل.س</span></div>' +
+                    '<div class="val-sub" style="color:#5b21b6;">− $' + self.fmt(Math.abs(data.share) / rate) + '</div>' +
+                '</td>';
+            } else {
+                shareCell = '<td colspan="2" class="ref-val" style="color:#5b21b6;">− $' + self.fmt(Math.abs(data.share)) + '</td>';
+            }
+            rows += '<tr class="row-ref row-ref-partner">' +
+                '<td colspan="2"><strong>👥 ' + data.shareLabel + ' (' + data.sharePct + '%)</strong> <span class="ref-tag">(Tê kêmkirin)</span></td>' +
+                shareCell +
+            '</tr>';
+        }
+
+        // FEYDA DAWÎ
+        var finalColor = data.finalProfit >= 0 ? '#065f46' : '#dc2626';
+        var finalBorder = data.finalProfit >= 0 ? '#059669' : '#dc2626';
+        var finalSign = data.finalProfit >= 0 ? '+' : '−';
+        var finalVal;
+        if (isSyp) {
+            finalVal = '<td colspan="2" class="ref-val" style="color:' + finalColor + ';border-right:3px solid ' + finalBorder + ';">' +
+                '<div class="val-main" style="font-size:13px;">' + finalSign + self.fmt(Math.abs(data.finalProfit)) + ' <span class="unit">ل.س</span></div>' +
+                '<div class="val-sub" style="color:' + finalColor + ';">' + finalSign + '$' + self.fmt(Math.abs(data.finalProfit) / rate) + '</div>' +
+            '</td>';
+        } else {
+            finalVal = '<td colspan="2" class="ref-val" style="color:' + finalColor + ';border-right:3px solid ' + finalBorder + ';">' +
+                finalSign + '$' + self.fmt(Math.abs(data.finalProfit)) +
+            '</td>';
+        }
+        rows += '<tr class="row-ref row-ref-myfinal">' +
+            '<td colspan="2"><strong>🏆 FEYDA DAWÎ</strong></td>' +
+            finalVal +
+        '</tr>';
+
+        var suffix = isSyp ? ' <span class="ref-tag">(Lîre + Dolar)</span>' : ' <span class="ref-tag">(Dolar)</span>';
+
+        return '<div class="rpt-doc-section">' +
+            '<div class="rpt-doc-title"><i class="icon ' + icon + '"></i> ' + title + suffix + '</div>' +
+            '<table class="rpt-doc-table rpt-doc-final">' +
+                '<thead><tr><th>Nav</th><th>Hat</th><th>Derket</th><th>Feyda DAWÎ</th></tr></thead>' +
+                '<tbody>' + rows + '</tbody>' +
+            '</table>' +
+        '</div>';
+    },
+
+    // ============================================================
+    //  Grand Final Summary Table
+    // ============================================================
+    buildGrandFinalTable: function (st, sw, pr, co, rate) {
+        var totalSalaries = 0, totalGeneral = 0, totalMaterials = 0,
+            totalNet = 0, totalShare = 0, totalFinal = 0;
+        var rows = '';
+
+        var addRow = function (name, salaries, general, materials, net, share, final) {
+            rows += '<tr>' +
+                '<td><strong>' + name + '</strong></td>' +
+                '<td class="cell-num">$' + generalReports.fmt(salaries) + '</td>' +
+                '<td class="cell-num">$' + generalReports.fmt(general) + '</td>' +
+                '<td class="cell-num">$' + generalReports.fmt(materials) + '</td>' +
+                '<td class="cell-num ' + (net >= 0 ? 'cell-pos' : 'cell-neg') + '">$' + generalReports.fmt(net) + '</td>' +
+                '<td class="cell-num" style="color:#5b21b6;">' + (share ? '− $' + generalReports.fmt(share) : '—') + '</td>' +
+                '<td class="cell-num ' + (final >= 0 ? 'cell-final' : 'cell-neg') + '">$' + generalReports.fmt(final) + '</td>' +
+            '</tr>';
+            totalSalaries += salaries;
+            totalGeneral += general;
+            totalMaterials += materials;
+            totalNet += net;
+            totalShare += share;
+            totalFinal += final;
+        };
+
+        if (st) addRow('Îstgeha Benzînê', st.salariesUsd, st.generalTotalUsd, st.materialsUsd, st.netProfitUsd, 0, st.finalProfitUsd);
+        if (sw) addRow('Dûzkirin', sw.salariesUsd, sw.generalTotalUsd, sw.materialsUsd, sw.netProfitUsd, sw.share, sw.finalProfitUsd);
+        if (pr) addRow('Çapker', pr.salariesUsd, pr.generalTotalUsd, pr.materialsUsd, pr.netProfitUsd, 0, pr.finalProfitUsd);
+        if (co) addRow('Avakirin', co.salariesUsd, co.generalTotalUsd, co.materialsUsd, co.netProfitUsd, co.share, co.finalProfitUsd);
+
+        rows += '<tr class="row-total">' +
+            '<td><strong>Koma Giştî</strong></td>' +
+            '<td class="cell-num"><strong>$' + this.fmt(totalSalaries) + '</strong></td>' +
+            '<td class="cell-num"><strong>$' + this.fmt(totalGeneral) + '</strong></td>' +
+            '<td class="cell-num"><strong>$' + this.fmt(totalMaterials) + '</strong></td>' +
+            '<td class="cell-num ' + (totalNet >= 0 ? 'cell-pos' : 'cell-neg') + '"><strong>$' + this.fmt(totalNet) + '</strong></td>' +
+            '<td class="cell-num" style="color:#5b21b6;"><strong>' + (totalShare ? '− $' + this.fmt(totalShare) : '—') + '</strong></td>' +
+            '<td class="cell-num ' + (totalFinal >= 0 ? 'cell-final' : 'cell-neg') + '"><strong>$' + this.fmt(totalFinal) + '</strong></td>' +
+        '</tr>';
+
+        return '<div class="rpt-doc-section">' +
+            '<div class="rpt-doc-title"><i class="icon icon-table"></i> Kurteya Giştî — Hemû Proje (Dolar)</div>' +
+            '<table class="rpt-doc-table rpt-doc-final">' +
+                '<thead><tr>' +
+                    '<th>Proje</th>' +
+                    '<th>Meaş</th>' +
+                    '<th>Xercên Giştî</th>' +
+                    '<th>Xercên Malzeman</th>' +
+                    '<th>Feyda Giştî</th>' +
+                    '<th>Para Hevpare / Rêveber</th>' +
+                    '<th>FEYDA DAWÎ</th>' +
+                '</tr></thead>' +
+                '<tbody>' + rows + '</tbody>' +
+            '</table>' +
+        '</div>';
+    },
+
+    periodLabelKurmancî: function (period) {
+        var t = period.type || 'monthly';
+        var labels = { daily: 'Raporê Rojane', monthly: 'Raporê Mehane', yearly: 'Raporê Salane', custom: 'Dema Taybet' };
+        return labels[t] || 'Rapor';
+    },
+
+    num: function (v) {
+        if (v === null || v === undefined) return 0;
+        if (typeof v === 'number') return v;
+        return parseFloat(String(v).replace(/,/g, '')) || 0;
+    },
+
+    fmt: function (n) {
+        if (n === null || n === undefined || isNaN(n)) return '0.00';
+        return Number(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    },
+
+    esc: function (s) {
+        if (s === null || s === undefined) return '';
+        return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    },
+
+    showError: function (msg) {
+        $('#unifiedPanel').html('<div class="rpt-error" style="display:block;"><i class="icon icon-exclamation-triangle"></i> ' + this.esc(msg) + '</div>');
     }
 };
 
-reports.init();
+generalReports.init();
 });
 </script>
+
 
 <style>
 /* ================================================================
@@ -1006,5 +1266,131 @@ reports.init();
     .rpt-print-bar { display: none; }
     .rpt-doc { max-width: 100%; padding: 0; }
     @page { size: A4 landscape; margin: 1cm; }
+
+    /* ================================================================
+   Hesabê Dawî table + Dual currency cells
+   ================================================================ */
+.rpt-doc-final {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 10px;
+    border: 2px solid #111827;
+    border-radius: 7px;
+    overflow: hidden;
+    margin-top: 4px;
+}
+.rpt-doc-final thead {
+    background: #111827;
+    display: table-header-group;
+}
+.rpt-doc-final thead th {
+    padding: 6px 8px;
+    text-align: left;
+    font-size: 8.5px;
+    font-weight: 700;
+    color: #fbbf24;
+    text-transform: uppercase;
+    letter-spacing: .03em;
+    white-space: nowrap;
+}
+.rpt-doc-final tbody td {
+    padding: 6px 8px;
+    border-bottom: 1px solid #e5e7eb;
+    font-size: 10px;
+    color: #111827;
+}
+.rpt-doc-final tbody tr:nth-child(even) { background: #fafbfc; }
+.rpt-doc-final tbody tr.row-total {
+    background: #f0fdf4 !important;
+    border-top: 2px solid #111827 !important;
+}
+.rpt-doc-final tbody tr.row-total td {
+    font-weight: 700;
+    font-size: 10.5px;
+}
+.rpt-doc-final tbody tr.row-sub td {
+    font-size: 9px;
+    color: #6b7280;
+}
+.rpt-doc-final tbody tr.row-sub td:first-child {
+    padding-left: 22px;
+}
+
+.rpt-doc-final td.cell-pos { color: #059669; font-weight: 700; }
+.rpt-doc-final td.cell-neg { color: #dc2626; font-weight: 700; }
+.rpt-doc-final td.cell-final {
+    color: #065f46;
+    font-size: 12px;
+    font-weight: 900;
+}
+.rpt-doc-final td.cell-num {
+    text-align: right;
+    direction: ltr;
+    font-variant-numeric: tabular-nums;
+}
+
+.rpt-doc-final tbody tr.row-ref td {
+    padding: 8px 10px;
+    font-size: 10px;
+}
+.rpt-doc-final tbody tr.row-ref .ref-tag {
+    font-size: 8px;
+    color: #6b7280;
+    font-weight: 500;
+    margin-left: 4px;
+}
+.rpt-doc-final tbody tr.row-ref .ref-val {
+    text-align: center;
+    font-weight: 800;
+    font-size: 11px;
+    letter-spacing: -.01em;
+}
+.rpt-doc-final tbody tr.row-ref-partner {
+    background: linear-gradient(90deg, #f5f3ff 0%, #ede9fe 100%) !important;
+    border-top: 2px dashed #7c3aed !important;
+    border-bottom: 2px dashed #7c3aed !important;
+}
+.rpt-doc-final tbody tr.row-ref-partner .ref-val { color: #5b21b6; }
+
+.rpt-doc-final tbody tr.row-ref-myfinal {
+    background: linear-gradient(90deg, #ecfdf5 0%, #d1fae5 100%) !important;
+    border-top: 2px solid #059669 !important;
+    border-bottom: 2px solid #059669 !important;
+}
+.rpt-doc-final tbody tr.row-ref-myfinal .ref-val {
+    color: #065f46;
+    border-right: 3px solid #059669;
+    font-size: 13px;
+}
+
+/* Dual currency cells (SYP + USD) */
+.val-main {
+    font-weight: 800;
+    color: #111827;
+    font-size: 11px;
+}
+.val-sub {
+    font-size: 8.5px;
+    color: #6b7280;
+    margin-top: 2px;
+    padding-top: 2px;
+    border-top: 1px dashed #e5e7eb;
+    font-weight: 600;
+}
+.unit {
+    font-size: 8px;
+    font-weight: 500;
+    color: #9ca3af;
+    margin-right: 2px;
+}
+
+/* Print media — ensure tables fit landscape A4 */
+@media print {
+    .rpt-doc-final { font-size: 9px; }
+    .rpt-doc-final tbody td { padding: 4px 6px; font-size: 9px; }
+    .rpt-doc-final tbody tr.row-sub td { font-size: 8px; }
+    .rpt-doc-section { page-break-inside: avoid; break-inside: avoid; }
+    .rpt-doc-kpis.kpis-5 { grid-template-columns: repeat(5, 1fr); }
+}
 }
 </style>
