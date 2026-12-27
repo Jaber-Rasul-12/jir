@@ -535,289 +535,236 @@ window.generalReports = {
     // ============================================================
     //  PRINT — Rapora Yekgirtî (Kurmancî)
     // ============================================================
-    printReport: function () {
-        if (!this.currentData) { alert('Daneyên tune — pêşî "تحديث" bitikîne'); return; }
-        var html = this.buildPrintDocument(this.currentData);
-        $('#printBody').html(html);
-        $('#printModal').addClass('active');
-    },
+// ============================================================
+//  PRINT — Rapora Yekgirtî (Kurmancî) — Single Table Design
+// ============================================================
+printReport: function () {
+    if (!this.currentData) { alert('Daneyên tune — pêşî "تحديث" bitikîne'); return; }
+    var html = this.buildPrintDocument(this.currentData);
+    $('#printBody').html(html);
+    $('#printModal').addClass('active');
+},
 
-    closePrint: function () {
-        $('#printModal').removeClass('active');
-    },
+closePrint: function () {
+    $('#printModal').removeClass('active');
+},
 
-    buildPrintDocument: function (data) {
-        var rate = parseFloat(data.rate) || 15000;
-        var period = data.period || {};
-        var now = new Date().toLocaleString('en-GB');
+buildPrintDocument: function (data) {
+    var rate   = parseFloat(data.rate) || 15000;
+    var period = data.period || {};
+    var now    = new Date().toLocaleString('en-GB');
 
-        var st = this.extractStation(data.station, rate);
-        var sw = this.extractSewing(data.sewing);
-        var pr = this.extractPrinter(data.printer);
-        var co = this.extractConstructions(data.constructions);
+    var st = this.extractStation(data.station, rate);
+    var sw = this.extractSewing(data.sewing);
+    var pr = this.extractPrinter(data.printer);
+    var co = this.extractConstructions(data.constructions);
 
-        // Grand totals USD
-        var totalFinalUsd = 0, totalNetUsd = 0, totalShareUsd = 0, totalSalesUsd = 0;
-        [st, sw, pr, co].forEach(function (item) {
-            if (item) {
-                totalSalesUsd += item.salesUsd || 0;
-                totalNetUsd += item.netProfitUsd || 0;
-                totalShareUsd += (item.share / (item.currency === 'SYP' ? rate : 1)) || 0;
-                totalFinalUsd += item.finalProfitUsd || 0;
-            }
-        });
+    // Grand totals (USD)
+    var totalSalesUsd = 0, totalSalariesUsd = 0, totalGeneralUsd = 0,
+        totalMaterialsUsd = 0, totalNetUsd = 0, totalShareUsd = 0, totalFinalUsd = 0;
 
-        // Fix: convert share for station if any (station has share=0 so no issue)
-        // For share, we need to convert SYP shares to USD
-        totalShareUsd = 0;
-        if (st && st.share) totalShareUsd += st.share / rate;
-        if (sw && sw.share) totalShareUsd += sw.share;
-        if (pr && pr.share) totalShareUsd += pr.share;
-        if (co && co.share) totalShareUsd += co.share;
+    [st, sw, pr, co].forEach(function (item) {
+        if (!item) return;
+        totalSalesUsd     += item.salesUsd || 0;
+        totalSalariesUsd  += item.salariesUsd || 0;
+        totalGeneralUsd   += item.generalTotalUsd || 0;
+        totalMaterialsUsd += item.materialsUsd || 0;
+        totalNetUsd       += item.netProfitUsd || 0;
+        totalShareUsd     += item.shareUsd || 0;
+        totalFinalUsd     += item.finalProfitUsd || 0;
+    });
 
-        var isLoss = totalFinalUsd < 0;
-        var totalFinalSyp = totalFinalUsd * rate;
-        var totalNetSyp = totalNetUsd * rate;
+    var totalFinalSyp = totalFinalUsd * rate;
+    var totalSalesSyp = totalSalesUsd * rate;
+    var isLoss        = totalFinalUsd < 0;
 
-        var html = '<div class="rpt-doc" dir="ltr">';
+    var html = '<div class="rpt-doc rpt-doc-clean" dir="ltr">';
 
-        // Head
-        html += '<header class="rpt-doc-head">' +
-            '<div class="rpt-doc-brand">' +
-                '<div class="rpt-doc-logo"><i class="icon icon-chart-pie"></i></div>' +
+    // ============= HEAD =============
+    html +=
+        '<header class="rpt-clean-head">' +
+            '<div class="rpt-clean-brand">' +
+                '<div class="rpt-clean-logo">📊</div>' +
                 '<div>' +
-                    '<h2>Rapora Yekgirtî</h2>' +
+                    '<h1>Rapora Yekgirtî</h1>' +
                     '<p>Kompanya Jêr — Hemû Proje</p>' +
                 '</div>' +
             '</div>' +
-            '<div class="rpt-doc-meta">' +
-                '<h3>' + this.periodLabelKurmancî(period) + '</h3>' +
-                '<div class="rpt-doc-meta-row">' +
-                    '<span><i class="icon icon-calendar"></i> ' + (period.start || '-') + ' → ' + (period.end || '-') + '</span>' +
-                    '<span><i class="icon icon-exchange-alt"></i> 1 Dolar = ' + rate.toLocaleString() + ' Lîreya Sûriyeyê</span>' +
-                    '<span><i class="icon icon-clock"></i> ' + now + '</span>' +
-                '</div>' +
+            '<div class="rpt-clean-meta">' +
+                '<div class="meta-period">' + this.periodLabelKurmancî(period) + '</div>' +
+                '<div class="meta-dates">' + (period.start || '-') + ' → ' + (period.end || '-') + '</div>' +
+                '<div class="meta-rate">1 Dolar = ' + rate.toLocaleString() + ' Lîreya Sûriyeyê</div>' +
             '</div>' +
         '</header>';
 
-        // HERO — FEYDA DAWÎ GRAND TOTAL
-        html += '<div class="rpt-doc-hero' + (isLoss ? ' hero-neg' : '') + '">' +
-            '<div>' +
-                '<div class="hero-label">FEYDA DAWÎ — HEMÛ PROJE</div>' +
-                '<div class="hero-value">' + (isLoss ? '-' : '') + '$' + this.fmt(Math.abs(totalFinalUsd)) + '</div>' +
+    // ============= HERO =============
+    html +=
+        '<div class="rpt-clean-hero' + (isLoss ? ' hero-loss' : '') + '">' +
+            '<div class="hero-left">' +
+                '<div class="hero-tag">FEYDA DAWÎ — HEMÛ PROJE</div>' +
+                '<div class="hero-amount">' + (isLoss ? '-' : '') + '$' + this.fmt(Math.abs(totalFinalUsd)) + '</div>' +
+                '<div class="hero-equivalent">' + this.fmt(Math.abs(totalFinalSyp)) + ' Lîreya Sûriyeyê</div>' +
             '</div>' +
-            '<div class="hero-sub">' +
-                '<span><strong>' + this.fmt(Math.abs(totalFinalSyp)) + ' ل.س</strong></span>' +
-                '<span><strong>Feyda Giştî: $' + this.fmt(totalNetUsd) + '</strong></span>' +
-                '<span><strong>Koma Firotin: $' + this.fmt(totalSalesUsd) + '</strong></span>' +
+            '<div class="hero-right">' +
+                '<div class="hero-stat">' +
+                    '<span class="stat-label">Koma Firotin</span>' +
+                    '<span class="stat-value">$' + this.fmt(totalSalesUsd) + '</span>' +
+                '</div>' +
+                '<div class="hero-stat">' +
+                    '<span class="stat-label">Feyda Giştî</span>' +
+                    '<span class="stat-value">$' + this.fmt(totalNetUsd) + '</span>' +
+                '</div>' +
+                '<div class="hero-stat">' +
+                    '<span class="stat-label">Para Hevpare</span>' +
+                    '<span class="stat-value">$' + this.fmt(totalShareUsd) + '</span>' +
+                '</div>' +
             '</div>' +
         '</div>';
 
-        // SECTIONS — each with Hesabê Dawî table
-        html += this.buildProjectHesabeDawi('Îstgeha Benzînê', 'icon-gas-pump', st, true, rate);
-        html += this.buildProjectHesabeDawi('Dûzkirin', 'icon-cut', sw, false, rate);
-        html += this.buildProjectHesabeDawi('Çapker', 'icon-print', pr, false, rate);
-        html += this.buildProjectHesabeDawi('Avakirin', 'icon-building', co, false, rate);
+    // ============= MAIN TABLE =============
+    html += this.buildUnifiedTable(st, sw, pr, co, rate,
+        totalSalesUsd, totalSalariesUsd, totalGeneralUsd, totalMaterialsUsd,
+        totalNetUsd, totalShareUsd, totalFinalUsd);
 
-        // GRAND FINAL TABLE
-        html += this.buildGrandFinalTable(st, sw, pr, co, rate);
-
-        // Foot
-        html += '<footer class="rpt-doc-foot">' +
-            '<span>Kompanya Jêr — Sîstema Rapora Yekgirtî © ' + new Date().getFullYear() + '</span>' +
-            '<span>' + now + '</span>' +
+    // ============= FOOTER =============
+    html +=
+        '<footer class="rpt-clean-foot">' +
+            '<div>Kompanya Jêr — Sîstema Rapora Yekgirtî © ' + new Date().getFullYear() + '</div>' +
+            '<div>Çapkirî: ' + now + '</div>' +
         '</footer>';
 
-        html += '</div>';
-        return html;
-    },
+    html += '</div>';
+    return html;
+},
 
-    // ============================================================
-    //  Per-project Hesabê Dawî table
-    // ============================================================
-    buildProjectHesabeDawi: function (title, icon, data, isSyp, rate) {
-        if (!data) {
-            return '<div class="rpt-doc-section">' +
-                '<div class="rpt-doc-title"><i class="icon ' + icon + '"></i> ' + title + '</div>' +
-                '<div style="padding:14px;text-align:center;color:#9ca3af;background:#f9fafb;border:1px dashed #e5e7eb;border-radius:8px;font-size:11px;">Daneyên Tune</div>' +
-            '</div>';
-        }
+// ============================================================
+//  Single Unified Table — All Projects
+// ============================================================
+buildUnifiedTable: function (st, sw, pr, co, rate,
+    totalSalesUsd, totalSalariesUsd, totalGeneralUsd, totalMaterialsUsd,
+    totalNetUsd, totalShareUsd, totalFinalUsd) {
 
-        var self = this;
-        var rows = '';
+    var self = this;
 
-        var valCell = function (v, opts) {
-            opts = opts || {};
-            var sign = opts.sign || '';
-            var abs = Math.abs(v);
-            var cls = opts.cls || '';
-            if (isSyp) {
-                return '<td class="cell-num ' + cls + '">' +
-                    '<div class="val-main">' + sign + self.fmt(abs) + ' <span class="unit">ل.س</span></div>' +
-                    '<div class="val-sub">' + sign + '$' + self.fmt(abs / rate) + '</div>' +
-                '</td>';
-            }
-            return '<td class="cell-num ' + cls + '">' + sign + '$' + self.fmt(abs) + '</td>';
-        };
+    // Helper: cell value (SYP shows USD below)
+    var cell = function (value, opts) {
+        opts = opts || {};
+        var isSyp = opts.isSyp;
+        var color = opts.color || '';
+        var showSign = opts.showSign || false;
+        var isBold = opts.bold || false;
 
-        var emptyCell = '<td class="cell-num" style="text-align:center;color:#9ca3af;">—</td>';
+        var abs = Math.abs(value);
+        var sign = showSign ? (value >= 0 ? '+' : '−') : '';
 
-        // Row: Sales
-        rows += '<tr>' +
-            '<td><strong>Pereyê Hatî</strong></td>' +
-            valCell(data.sales, { cls: 'cell-pos' }) +
-            emptyCell +
-            valCell(data.sales, { cls: 'cell-pos', sign: '+' }) +
-        '</tr>';
-
-        // Salaries
-        if (data.salaries > 0) {
-            rows += '<tr class="row-sub">' +
-                '<td>↳ Meaş</td>' + emptyCell +
-                valCell(data.salaries, { cls: 'cell-neg' }) +
-                valCell(data.salaries, { cls: 'cell-neg', sign: '−' }) +
-            '</tr>';
-        }
-
-        // Materials
-        if (data.materials > 0) {
-            rows += '<tr class="row-sub">' +
-                '<td>↳ Xercên Malzeman</td>' + emptyCell +
-                valCell(data.materials, { cls: 'cell-neg' }) +
-                valCell(data.materials, { cls: 'cell-neg', sign: '−' }) +
-            '</tr>';
-        }
-
-        // Other expenses
-        if (data.otherExpenses > 0) {
-            rows += '<tr class="row-sub">' +
-                '<td>↳ Xercên Din</td>' + emptyCell +
-                valCell(data.otherExpenses, { cls: 'cell-neg' }) +
-                valCell(data.otherExpenses, { cls: 'cell-neg', sign: '−' }) +
-            '</tr>';
-        }
-
-        // GİŞTÎ — Feyda Giştî
-        var netCls = data.netProfit >= 0 ? 'cell-pos' : 'cell-neg';
-        var netSign = data.netProfit >= 0 ? '+' : '−';
-        rows += '<tr class="row-total">' +
-            '<td><strong>GİŞTÎ — Feyda Giştî</strong></td>' +
-            valCell(data.sales, { cls: 'cell-pos' }) +
-            valCell(data.generalTotal, { cls: 'cell-neg' }) +
-            valCell(data.netProfit, { cls: netCls, sign: netSign }) +
-        '</tr>';
-
-        // Share
-        if (data.share !== 0) {
-            var shareCell;
-            if (isSyp) {
-                shareCell = '<td colspan="2" class="ref-val">' +
-                    '<div class="val-main" style="color:#5b21b6;">− ' + self.fmt(Math.abs(data.share)) + ' <span class="unit">ل.س</span></div>' +
-                    '<div class="val-sub" style="color:#5b21b6;">− $' + self.fmt(Math.abs(data.share) / rate) + '</div>' +
-                '</td>';
-            } else {
-                shareCell = '<td colspan="2" class="ref-val" style="color:#5b21b6;">− $' + self.fmt(Math.abs(data.share)) + '</td>';
-            }
-            rows += '<tr class="row-ref row-ref-partner">' +
-                '<td colspan="2"><strong>👥 ' + data.shareLabel + ' (' + data.sharePct + '%)</strong> <span class="ref-tag">(Tê kêmkirin)</span></td>' +
-                shareCell +
-            '</tr>';
-        }
-
-        // FEYDA DAWÎ
-        var finalColor = data.finalProfit >= 0 ? '#065f46' : '#dc2626';
-        var finalBorder = data.finalProfit >= 0 ? '#059669' : '#dc2626';
-        var finalSign = data.finalProfit >= 0 ? '+' : '−';
-        var finalVal;
         if (isSyp) {
-            finalVal = '<td colspan="2" class="ref-val" style="color:' + finalColor + ';border-right:3px solid ' + finalBorder + ';">' +
-                '<div class="val-main" style="font-size:13px;">' + finalSign + self.fmt(Math.abs(data.finalProfit)) + ' <span class="unit">ل.س</span></div>' +
-                '<div class="val-sub" style="color:' + finalColor + ';">' + finalSign + '$' + self.fmt(Math.abs(data.finalProfit) / rate) + '</div>' +
-            '</td>';
-        } else {
-            finalVal = '<td colspan="2" class="ref-val" style="color:' + finalColor + ';border-right:3px solid ' + finalBorder + ';">' +
-                finalSign + '$' + self.fmt(Math.abs(data.finalProfit)) +
+            var usd = abs / rate;
+            return '<td class="t-cell t-num ' + (color || '') + '">' +
+                '<div class="t-main">' + sign + self.fmt(abs) + '<span class="t-unit">ل.س</span></div>' +
+                '<div class="t-sub">' + sign + '$' + self.fmt(usd) + '</div>' +
             '</td>';
         }
-        rows += '<tr class="row-ref row-ref-myfinal">' +
-            '<td colspan="2"><strong>🏆 FEYDA DAWÎ</strong></td>' +
-            finalVal +
-        '</tr>';
 
-        var suffix = isSyp ? ' <span class="ref-tag">(Lîre + Dolar)</span>' : ' <span class="ref-tag">(Dolar)</span>';
+        return '<td class="t-cell t-num ' + (color || '') + '">' +
+            (isBold ? '<strong>' : '') + sign + '$' + self.fmt(abs) + (isBold ? '</strong>' : '') +
+        '</td>';
+    };
 
-        return '<div class="rpt-doc-section">' +
-            '<div class="rpt-doc-title"><i class="icon ' + icon + '"></i> ' + title + suffix + '</div>' +
-            '<table class="rpt-doc-table rpt-doc-final">' +
-                '<thead><tr><th>Nav</th><th>Hat</th><th>Derket</th><th>Feyda DAWÎ</th></tr></thead>' +
-                '<tbody>' + rows + '</tbody>' +
-            '</table>' +
-        '</div>';
-    },
+    var dash = '<td class="t-cell t-num t-empty">—</td>';
 
-    // ============================================================
-    //  Grand Final Summary Table
-    // ============================================================
-    buildGrandFinalTable: function (st, sw, pr, co, rate) {
-        var totalSalaries = 0, totalGeneral = 0, totalMaterials = 0,
-            totalNet = 0, totalShare = 0, totalFinal = 0;
-        var rows = '';
-
-        var addRow = function (name, salaries, general, materials, net, share, final) {
-            rows += '<tr>' +
-                '<td><strong>' + name + '</strong></td>' +
-                '<td class="cell-num">$' + generalReports.fmt(salaries) + '</td>' +
-                '<td class="cell-num">$' + generalReports.fmt(general) + '</td>' +
-                '<td class="cell-num">$' + generalReports.fmt(materials) + '</td>' +
-                '<td class="cell-num ' + (net >= 0 ? 'cell-pos' : 'cell-neg') + '">$' + generalReports.fmt(net) + '</td>' +
-                '<td class="cell-num" style="color:#5b21b6;">' + (share ? '− $' + generalReports.fmt(share) : '—') + '</td>' +
-                '<td class="cell-num ' + (final >= 0 ? 'cell-final' : 'cell-neg') + '">$' + generalReports.fmt(final) + '</td>' +
+    // Build one project row
+    var row = function (name, emoji, data, isSyp) {
+        if (!data) {
+            return '<tr class="t-row t-row-empty">' +
+                '<td class="t-cell t-name">' +
+                    '<div class="t-proj"><span class="t-emoji">' + emoji + '</span>' +
+                    '<span class="t-proj-name">' + name + '</span></div>' +
+                '</td>' +
+                '<td colspan="8" class="t-cell t-empty-row">Daneyên Tune</td>' +
             '</tr>';
-            totalSalaries += salaries;
-            totalGeneral += general;
-            totalMaterials += materials;
-            totalNet += net;
-            totalShare += share;
-            totalFinal += final;
-        };
+        }
 
-        if (st) addRow('Îstgeha Benzînê', st.salariesUsd, st.generalTotalUsd, st.materialsUsd, st.netProfitUsd, 0, st.finalProfitUsd);
-        if (sw) addRow('Dûzkirin', sw.salariesUsd, sw.generalTotalUsd, sw.materialsUsd, sw.netProfitUsd, sw.share, sw.finalProfitUsd);
-        if (pr) addRow('Çapker', pr.salariesUsd, pr.generalTotalUsd, pr.materialsUsd, pr.netProfitUsd, 0, pr.finalProfitUsd);
-        if (co) addRow('Avakirin', co.salariesUsd, co.generalTotalUsd, co.materialsUsd, co.netProfitUsd, co.share, co.finalProfitUsd);
+        var netColor = data.netProfit >= 0 ? 't-pos' : 't-neg';
+        var finalColor = data.finalProfit >= 0 ? 't-final' : 't-neg';
 
-        rows += '<tr class="row-total">' +
-            '<td><strong>Koma Giştî</strong></td>' +
-            '<td class="cell-num"><strong>$' + this.fmt(totalSalaries) + '</strong></td>' +
-            '<td class="cell-num"><strong>$' + this.fmt(totalGeneral) + '</strong></td>' +
-            '<td class="cell-num"><strong>$' + this.fmt(totalMaterials) + '</strong></td>' +
-            '<td class="cell-num ' + (totalNet >= 0 ? 'cell-pos' : 'cell-neg') + '"><strong>$' + this.fmt(totalNet) + '</strong></td>' +
-            '<td class="cell-num" style="color:#5b21b6;"><strong>' + (totalShare ? '− $' + this.fmt(totalShare) : '—') + '</strong></td>' +
-            '<td class="cell-num ' + (totalFinal >= 0 ? 'cell-final' : 'cell-neg') + '"><strong>$' + this.fmt(totalFinal) + '</strong></td>' +
+        return '<tr class="t-row">' +
+            '<td class="t-cell t-name">' +
+                '<div class="t-proj">' +
+                    '<span class="t-emoji">' + emoji + '</span>' +
+                    '<span class="t-proj-name">' + name + '</span>' +
+                    (isSyp ? '<span class="t-currency-tag">SYP</span>' : '') +
+                '</div>' +
+            '</td>' +
+            cell(data.sales, { isSyp: isSyp, color: 't-pos' }) +
+            cell(data.salaries, { isSyp: isSyp }) +
+            cell(data.materials, { isSyp: isSyp }) +
+            cell(data.generalTotal, { isSyp: isSyp }) +
+            cell(data.netProfit, { isSyp: isSyp, color: netColor }) +
+            (data.share && data.share !== 0
+                ? cell(data.share, { isSyp: isSyp, color: 't-share' })
+                : dash) +
+            cell(data.finalProfit, { isSyp: isSyp, color: finalColor, bold: true }) +
         '</tr>';
+    };
 
-        return '<div class="rpt-doc-section">' +
-            '<div class="rpt-doc-title"><i class="icon icon-table"></i> Kurteya Giştî — Hemû Proje (Dolar)</div>' +
-            '<table class="rpt-doc-table rpt-doc-final">' +
-                '<thead><tr>' +
-                    '<th>Proje</th>' +
-                    '<th>Meaş</th>' +
-                    '<th>Xercên Giştî</th>' +
-                    '<th>Xercên Malzeman</th>' +
-                    '<th>Feyda Giştî</th>' +
-                    '<th>Para Hevpare / Rêveber</th>' +
-                    '<th>FEYDA DAWÎ</th>' +
-                '</tr></thead>' +
-                '<tbody>' + rows + '</tbody>' +
-            '</table>' +
-        '</div>';
-    },
+    var html = '<section class="rpt-clean-table-section">' +
+        '<div class="table-section-head">' +
+            '<h2>📋 Kurteya Giştî — Hemû Proje</h2>' +
+            '<span class="table-pill">Dolar + Lîre</span>' +
+        '</div>' +
+        '<div class="table-wrap">' +
+        '<table class="t-table">' +
+            '<thead>' +
+                '<tr class="t-head-main">' +
+                    '<th class="t-th t-th-name" rowspan="2">Proje</th>' +
+                    '<th class="t-th" colspan="4">Hat û Xerc</th>' +
+                    '<th class="t-th" colspan="3">Qezenc</th>' +
+                '</tr>' +
+                '<tr class="t-head-sub">' +
+                    '<th class="t-th t-th-num">Pereyê Hatî</th>' +
+                    '<th class="t-th t-th-num">Meaş</th>' +
+                    '<th class="t-th t-th-num">Xercên Malzeman</th>' +
+                    '<th class="t-th t-th-num">Xercên Giştî</th>' +
+                    '<th class="t-th t-th-num">Feyda Giştî</th>' +
+                    '<th class="t-th t-th-num">Para Hevpare</th>' +
+                    '<th class="t-th t-th-num t-th-final">FEYDA DAWÎ</th>' +
+                '</tr>' +
+            '</thead>' +
+            '<tbody>' +
+                row('Îstgeha Benzînê', '⛽', st, true) +
+                row('Dûzkirin', '🧵', sw, false) +
+                row('Çapker', '🖨️', pr, false) +
+                row('Avakirin', '🏗️', co, false) +
+            '</tbody>' +
+            '<tfoot>' +
+                '<tr class="t-total">' +
+                    '<td class="t-cell t-name t-total-name">' +
+                        '<div class="t-proj t-proj-total">' +
+                            '<span class="t-emoji">🏆</span>' +
+                            '<span class="t-proj-name">Koma Giştî</span>' +
+                        '</div>' +
+                    '</td>' +
+                    cell(totalSalesUsd, { color: 't-pos', bold: true }) +
+                    cell(totalSalariesUsd, { bold: true }) +
+                    cell(totalMaterialsUsd, { bold: true }) +
+                    cell(totalGeneralUsd, { bold: true }) +
+                    cell(totalNetUsd, { color: totalNetUsd >= 0 ? 't-pos' : 't-neg', bold: true }) +
+                    cell(totalShareUsd, { color: 't-share', bold: true }) +
+                    cell(totalFinalUsd, { color: totalFinalUsd >= 0 ? 't-final' : 't-neg', bold: true }) +
+                '</tr>' +
+            '</tfoot>' +
+        '</table>' +
+        '</div>' +
+    '</section>';
 
-    periodLabelKurmancî: function (period) {
-        var t = period.type || 'monthly';
-        var labels = { daily: 'Raporê Rojane', monthly: 'Raporê Mehane', yearly: 'Raporê Salane', custom: 'Dema Taybet' };
-        return labels[t] || 'Rapor';
-    },
+    return html;
+},
+
+periodLabelKurmancî: function (period) {
+    var t = period.type || 'monthly';
+    var labels = { daily: 'Raporê Rojane', monthly: 'Raporê Mehane', yearly: 'Raporê Salane', custom: 'Dema Taybet' };
+    return labels[t] || 'Rapor';
+},
 
     num: function (v) {
         if (v === null || v === undefined) return 0;
