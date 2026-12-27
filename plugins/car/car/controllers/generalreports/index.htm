@@ -279,9 +279,9 @@ window.generalReports = {
                 '<div class="sub">الربح: ' + this.fmt(st.finalProfit) + ' ل.س / $' + this.fmt(st.finalProfitUsd) + '</div>' +
                 '</div>' : '') +
             (sw ? '<div class="rpt-unified-item">' +
-                '<div class="lbl">الخياطة (USD)</div>' +
+                '<div class="lbl">الخياطة (USD) <span style="background:#fbbf24;color:#78350f;font-size:9px;padding:2px 6px;border-radius:4px;margin-right:4px;font-weight:800;">عام</span></div>' +
                 '<div class="val">$' + this.fmt(sw.sales) + '</div>' +
-                '<div class="sub">الربح: $' + this.fmt(sw.finalProfit) + '</div>' +
+                '<div class="sub">الفائدة النهائية المتوقعة: $' + this.fmt(sw.finalProfit) + '</div>' +
                 '</div>' : '') +
             (pr ? '<div class="rpt-unified-item">' +
                 '<div class="lbl">الطباعة (USD)</div>' +
@@ -299,22 +299,24 @@ window.generalReports = {
     },
 
     // ============================================================
-    //  التبويبات — عربي
+    //  التبويبات — عربي (مع شارة "عام" للخياطة)
     // ============================================================
     renderTabs: function (data) {
         var tabs = [
-            { key: 'station',       label: 'محطة الوقود', icon: 'icon-gas-pump' },
-            { key: 'sewing',        label: 'الخياطة',    icon: 'icon-cut' },
-            { key: 'printer',       label: 'الطباعة',    icon: 'icon-print' },
-            { key: 'constructions', label: 'الإنشاءات',  icon: 'icon-building' }
+            { key: 'station',       label: 'محطة الوقود', icon: 'icon-gas-pump',  allTime: false },
+            { key: 'sewing',        label: 'الخياطة',    icon: 'icon-cut',       allTime: true  }, // ✅ عام
+            { key: 'printer',       label: 'الطباعة',    icon: 'icon-print',     allTime: false },
+            { key: 'constructions', label: 'الإنشاءات',  icon: 'icon-building',  allTime: false }
         ];
         var html = '';
         $.each(tabs, function (i, t) {
             var res = data[t.key];
             var err = !res || !res.success;
-            var badge = err ? '<span class="tab-badge" style="background:#fee2e2;color:#dc2626">خطأ</span>' : '';
+            var badges = '';
+            if (t.allTime) badges += '<span class="tab-badge tab-badge-all">عام</span>';
+            if (err)       badges += '<span class="tab-badge" style="background:#fee2e2;color:#dc2626">خطأ</span>';
             html += '<button class="rpt-tab ' + (err ? 'error' : '') + '" data-tab="' + t.key + '">' +
-                '<i class="icon ' + t.icon + '"></i><span>' + t.label + '</span>' + badge + '</button>';
+                '<i class="icon ' + t.icon + '"></i><span>' + t.label + '</span>' + badges + '</button>';
         });
         $('#tabsBar').html(html);
     },
@@ -368,26 +370,87 @@ window.generalReports = {
     },
 
     // ============================================================
-    //  الخياطة — عربي
+    //  الخياطة — عربي (تقرير عام + الفائدة النهائية المتوقعة)
     // ============================================================
     renderSewingTab: function (res) {
         var el = $('#tab-sewing');
         if (!res || !res.success) {
-            el.html('<div class="rpt-error"><i class="icon icon-exclamation-triangle"></i> ' + (res && res.message ? res.message : 'فشل الاتصال بالمشروع') + '</div>');
+            el.html('<div class="rpt-error"><i class="icon icon-exclamation-triangle"></i> ' +
+                (res && res.message ? res.message : 'فشل الاتصال بالمشروع') + '</div>');
             return;
         }
         var d = res.data, s = d.summary || {};
-        var html = '<div class="rpt-kpis">' +
-            '<div class="rpt-kpi"><div class="rpt-kpi-top"><span class="rpt-kpi-label">إجمالي المبيعات</span><span class="rpt-kpi-icon rpt-blue"><i class="icon icon-coins"></i></span></div><div class="rpt-kpi-value">$' + (s.total_sales || '0.00') + '</div><div class="rpt-kpi-hint">USD</div></div>' +
-            '<div class="rpt-kpi"><div class="rpt-kpi-top"><span class="rpt-kpi-label">الرواتب</span><span class="rpt-kpi-icon rpt-indigo"><i class="icon icon-users"></i></span></div><div class="rpt-kpi-value">$' + (s.total_salaries || '0.00') + '</div><div class="rpt-kpi-hint">USD</div></div>' +
-            '<div class="rpt-kpi"><div class="rpt-kpi-top"><span class="rpt-kpi-label">حصة رئيس الورشة</span><span class="rpt-kpi-icon rpt-violet"><i class="icon icon-percent"></i></span></div><div class="rpt-kpi-value">$' + (s.manager_share || '0.00') + '</div><div class="rpt-kpi-hint">25%</div></div>' +
-            '<div class="rpt-kpi" style="background:linear-gradient(135deg,#ecfdf5,#d1fae5);border-right:4px solid #059669;"><div class="rpt-kpi-top"><span class="rpt-kpi-label">الفائدة النهائية</span><span class="rpt-kpi-icon rpt-emerald"><i class="icon icon-trophy"></i></span></div><div class="rpt-kpi-value" style="color:#047857">$' + (s.net_profit_after_manager || s.net_after_manager || s.net_profit || '0.00') + '</div><div class="rpt-kpi-hint">USD</div></div>' +
+
+        // ✅ بانر تقرير عام
+        var allTimeNote =
+            '<div class="rpt-alltime-note">' +
+                '<i class="icon icon-info-circle"></i>' +
+                '<div>' +
+                    '<strong>تقرير عام (All-Time)</strong> — يشمل كامل بيانات ورشة الخياطة من البداية حتى اليوم، ' +
+                    'ولا يتأثر بفلتر التاريخ (يومي / شهري / سنوي / مخصص). ' +
+                    'الفائدة المعروضة هي <strong>الفائدة النهائية المتوقعة</strong> بعد بيع كل المخزون وتحصيل جميع الديون ' +
+                    'وخصم جميع المصاريف والرواتب وحصة رئيس الورشة.' +
+                '</div>' +
             '</div>';
+
+        // ✅ الفائدة النهائية المتوقعة (بعد حصة رئيس الورشة)
+        var finalProfit = s.final_expected_profit_after_manager
+            || s.net_profit_after_manager
+            || s.net_after_manager
+            || s.net_profit
+            || '0.00';
+
+        var managerShare = s.manager_share_grand_profit
+            || s.manager_share_net_profit
+            || s.manager_share
+            || '0.00';
+
+        var html = allTimeNote + '<div class="rpt-kpis">' +
+            '<div class="rpt-kpi">' +
+                '<div class="rpt-kpi-top"><span class="rpt-kpi-label">إجمالي المبيعات</span>' +
+                    '<span class="rpt-kpi-icon rpt-blue"><i class="icon icon-coins"></i></span></div>' +
+                '<div class="rpt-kpi-value">$' + (s.total_sales || '0.00') + '</div>' +
+                '<div class="rpt-kpi-hint">USD — كل الفترات</div>' +
+            '</div>' +
+            '<div class="rpt-kpi">' +
+                '<div class="rpt-kpi-top"><span class="rpt-kpi-label">الرواتب الكلية</span>' +
+                    '<span class="rpt-kpi-icon rpt-indigo"><i class="icon icon-users"></i></span></div>' +
+                '<div class="rpt-kpi-value">$' + (s.total_salaries || '0.00') + '</div>' +
+                '<div class="rpt-kpi-hint">USD — كل الفترات</div>' +
+            '</div>' +
+            '<div class="rpt-kpi">' +
+                '<div class="rpt-kpi-top"><span class="rpt-kpi-label">حصة رئيس الورشة</span>' +
+                    '<span class="rpt-kpi-icon rpt-violet"><i class="icon icon-percent"></i></span></div>' +
+                '<div class="rpt-kpi-value">$' + managerShare + '</div>' +
+                '<div class="rpt-kpi-hint">25%</div>' +
+            '</div>' +
+            '<div class="rpt-kpi" style="background:linear-gradient(135deg,#ecfdf5,#d1fae5);border-right:4px solid #059669;">' +
+                '<div class="rpt-kpi-top"><span class="rpt-kpi-label">الفائدة النهائية المتوقعة</span>' +
+                    '<span class="rpt-kpi-icon rpt-emerald"><i class="icon icon-trophy"></i></span></div>' +
+                '<div class="rpt-kpi-value" style="color:#047857">$' + finalProfit + '</div>' +
+                '<div class="rpt-kpi-hint">USD — عام</div>' +
+            '</div>' +
+        '</div>';
+
         if (d.orders && d.orders.length > 0) {
-            html += '<div class="rpt-card"><div class="rpt-card-head"><h3><i class="icon icon-list-ul"></i> تفاصيل الطلبات</h3><span class="rpt-pill">' + d.orders.length + ' طلب</span></div>' +
-                '<div class="rpt-table-wrap"><table class="rpt-table"><thead><tr><th>#</th><th>العميل</th><th>الموديل</th><th>الكمية</th><th>سعر البيع</th><th>المدفوع</th><th>المتبقي</th></tr></thead><tbody>';
+            html += '<div class="rpt-card">' +
+                '<div class="rpt-card-head">' +
+                    '<h3><i class="icon icon-list-ul"></i> تفاصيل الطلبات ' +
+                        '<span class="rpt-alltime-tag">عام</span></h3>' +
+                    '<span class="rpt-pill">' + d.orders.length + ' طلب</span>' +
+                '</div>' +
+                '<div class="rpt-table-wrap"><table class="rpt-table"><thead><tr>' +
+                    '<th>#</th><th>العميل</th><th>الموديل</th><th>الكمية</th>' +
+                    '<th>سعر البيع</th><th>المدفوع</th><th>المتبقي</th>' +
+                '</tr></thead><tbody>';
             $.each(d.orders, function (i, r) {
-                html += '<tr><td>' + (i + 1) + '</td><td>' + generalReports.esc(r.customer) + '</td><td>' + generalReports.esc(r.model) + '</td><td>' + r.quantity + '</td><td class="rpt-pos">' + r.selling_price + '</td><td>' + r.total_paid + '</td><td class="rpt-neg">' + r.remaining + '</td></tr>';
+                html += '<tr><td>' + (i + 1) + '</td>' +
+                    '<td>' + generalReports.esc(r.customer) + '</td>' +
+                    '<td>' + generalReports.esc(r.model) + '</td>' +
+                    '<td>' + r.quantity + '</td>' +
+                    '<td class="rpt-pos">' + r.selling_price + '</td>' +
+                    '<td>' + r.total_paid + '</td>' +
+                    '<td class="rpt-neg">' + r.remaining + '</td></tr>';
             });
             html += '</tbody></table></div></div>';
         }
@@ -480,25 +543,53 @@ window.generalReports = {
         };
     },
 
+    // ✅ الخياطة — تقرير عام + الفائدة النهائية المتوقعة
     extractSewing: function (res) {
         if (!res || !res.success) return null;
         var d = res.data || {}, s = d.summary || {};
-        var sales = this.num(s.total_sales_raw || s.total_sales);
-        var salaries = this.num(s.total_salaries);
+        var sales     = this.num(s.total_sales_raw || s.total_sales);
+        var salaries  = this.num(s.total_salaries);
         var materials = this.num(s.total_purchases);
-        var costs = this.num(s.total_costs);
-        var expenses = this.num(s.total_expenses);
-        var netProfit = this.num(s.net_profit);
-        var managerShare = this.num(s.manager_share_net_profit || s.manager_share) || (netProfit * 0.25);
-        var finalProfit = this.num(s.net_profit_after_manager || s.net_after_manager) || (netProfit - managerShare);
+        var costs     = this.num(s.total_costs);
+        var expenses  = this.num(s.total_expenses);
+
+        // ✅ الفائدة النهائية المتوقعة (قبل حصة رئيس الورشة = projGrandTotalProfit)
+        var netProfit = this.num(s.final_expected_profit || s.net_profit);
+
+        // ✅ حصة رئيس الورشة (25%)
+        var managerShare = this.num(
+            s.manager_share_grand_profit
+            || s.manager_share_net_profit
+            || s.manager_share
+        ) || (netProfit * 0.25);
+
+        // ✅ الفائدة النهائية المتوقعة (بعد حصة رئيس الورشة)
+        var finalProfit = this.num(
+            s.final_expected_profit_after_manager
+            || s.net_profit_after_manager
+            || s.net_after_manager
+        ) || (netProfit - managerShare);
+
         return {
-            sales: sales, salaries: salaries, materials: materials,
-            otherExpenses: costs + expenses, generalTotal: costs + expenses + salaries,
-            netProfit: netProfit, finalProfit: finalProfit,
-            share: managerShare, shareUsd: managerShare, shareLabel: 'Para Rêveber', sharePct: 25,
-            salesUsd: sales, salariesUsd: salaries, materialsUsd: materials,
-            otherExpensesUsd: costs + expenses, generalTotalUsd: costs + expenses + salaries,
-            netProfitUsd: netProfit, finalProfitUsd: finalProfit
+            sales: sales,
+            salaries: salaries,
+            materials: materials,
+            otherExpenses: costs + expenses,
+            generalTotal: costs + expenses + salaries,
+            netProfit: netProfit,
+            finalProfit: finalProfit,
+            share: managerShare,
+            shareUsd: managerShare,
+            shareLabel: 'Para Rêveber',
+            sharePct: 25,
+            isAllTime: true,                 // ✅ تقرير عام (All-Time)
+            salesUsd: sales,
+            salariesUsd: salaries,
+            materialsUsd: materials,
+            otherExpensesUsd: costs + expenses,
+            generalTotalUsd: costs + expenses + salaries,
+            netProfitUsd: netProfit,
+            finalProfitUsd: finalProfit
         };
     },
 
@@ -672,11 +763,16 @@ window.generalReports = {
             '.t-total .t-share, .t-total .t-share .t-main { color:#c4b5fd !important; }',
             '.t-total .t-final, .t-total .t-final .t-main { color:#fbbf24 !important; font-size:12px !important; }',
 
+            /* ALL-TIME BADGE + FOOTNOTE */
+            '.t-alltime-badge { display:inline-block; background:linear-gradient(135deg,#fbbf24,#f59e0b); color:#78350f; font-size:7px; font-weight:900; padding:2px 6px; border-radius:4px; letter-spacing:.06em; margin-left:5px; text-transform:uppercase; box-shadow:0 1px 2px rgba(245,158,11,.3); vertical-align:middle; }',
+            '.t-alltime-footnote { margin-top:10px; padding:9px 14px; background:#fef3c7; border-left:4px solid #f59e0b; border-radius:6px; font-size:8.5px; color:#78350f; font-weight:600; line-height:1.6; page-break-inside:avoid; break-inside:avoid; }',
+            '.t-alltime-footnote strong { color:#92400e; font-weight:800; }',
+
             /* FOOT */
             '.rpt-clean-foot { display:flex; justify-content:space-between; align-items:center; margin-top:16px; padding-top:10px; border-top:1px solid #e5e7eb; font-size:8px; color:#9ca3af; font-weight:600; }',
 
             /* PRINT */
-            '@media print { .rpt-doc { padding:0; max-width:100%; } .rpt-clean-head, .rpt-clean-hero, .table-section-head { page-break-after:avoid; break-after:avoid; } .t-row, .t-total { page-break-inside:avoid; break-inside:avoid; } .t-table thead { display:table-header-group; } }'
+            '@media print { .rpt-doc { padding:0; max-width:100%; } .rpt-clean-head, .rpt-clean-hero, .table-section-head { page-break-after:avoid; break-after:avoid; } .t-row, .t-total, .t-alltime-footnote { page-break-inside:avoid; break-inside:avoid; } .t-table thead { display:table-header-group; } }'
         ].join('\n');
     },
 
@@ -770,7 +866,7 @@ window.generalReports = {
     },
 
     // ============================================================
-    //  Single Unified Table (Kurmancî)
+    //  Single Unified Table (Kurmancî) — مع شارة "عام" + حاشية
     // ============================================================
     buildUnifiedTable: function (st, sw, pr, co, rate,
         totalSalesUsd, totalSalariesUsd, totalGeneralUsd, totalMaterialsUsd,
@@ -780,12 +876,12 @@ window.generalReports = {
 
         var cell = function (value, opts) {
             opts = opts || {};
-            var isSyp = opts.isSyp;
-            var color = opts.color || '';
+            var isSyp    = opts.isSyp;
+            var color    = opts.color || '';
             var showSign = opts.showSign || false;
-            var isBold = opts.bold || false;
+            var isBold   = opts.bold || false;
 
-            var abs = Math.abs(value);
+            var abs  = Math.abs(value);
             var sign = showSign ? (value >= 0 ? '+' : '−') : '';
 
             if (isSyp) {
@@ -803,18 +899,21 @@ window.generalReports = {
 
         var dash = '<td class="t-cell t-num t-empty">—</td>';
 
-        var row = function (name, emoji, data, isSyp) {
+        // ✅ row يدعم شارة "عام" (isAllTime)
+        var row = function (name, emoji, data, isSyp, isAllTime) {
             if (!data) {
                 return '<tr class="t-row t-row-empty">' +
                     '<td class="t-cell t-name">' +
                         '<div class="t-proj"><span class="t-emoji">' + emoji + '</span>' +
-                        '<span class="t-proj-name">' + name + '</span></div>' +
+                        '<span class="t-proj-name">' + name + '</span>' +
+                        (isAllTime ? '<span class="t-alltime-badge">عام</span>' : '') +
+                        '</div>' +
                     '</td>' +
                     '<td colspan="6" class="t-cell t-empty-row">Daneyên Tune</td>' +
                 '</tr>';
             }
 
-            var netColor = data.netProfit >= 0 ? 't-pos' : 't-neg';
+            var netColor   = data.netProfit   >= 0 ? 't-pos'   : 't-neg';
             var finalColor = data.finalProfit >= 0 ? 't-final' : 't-neg';
 
             return '<tr class="t-row">' +
@@ -823,17 +922,18 @@ window.generalReports = {
                         '<span class="t-emoji">' + emoji + '</span>' +
                         '<span class="t-proj-name">' + name + '</span>' +
                         (isSyp ? '<span class="t-currency-tag">SYP</span>' : '') +
+                        (isAllTime ? '<span class="t-alltime-badge">عام</span>' : '') +
                     '</div>' +
                 '</td>' +
-                cell(data.sales, { isSyp: isSyp, color: 't-pos' }) +
-                cell(data.salaries, { isSyp: isSyp }) +
-                cell(data.materials, { isSyp: isSyp }) +
+                cell(data.sales,        { isSyp: isSyp, color: 't-pos' }) +
+                cell(data.salaries,     { isSyp: isSyp }) +
+                cell(data.materials,    { isSyp: isSyp }) +
                 cell(data.generalTotal, { isSyp: isSyp }) +
-                cell(data.netProfit, { isSyp: isSyp, color: netColor }) +
+                cell(data.netProfit,    { isSyp: isSyp, color: netColor }) +
                 (data.share && data.share !== 0
-                    ? cell(data.share, { isSyp: isSyp, color: 't-share' })
+                    ? cell(data.share,  { isSyp: isSyp, color: 't-share' })
                     : dash) +
-                cell(data.finalProfit, { isSyp: isSyp, color: finalColor, bold: true }) +
+                cell(data.finalProfit,  { isSyp: isSyp, color: finalColor, bold: true }) +
             '</tr>';
         };
 
@@ -861,10 +961,10 @@ window.generalReports = {
                     '</tr>' +
                 '</thead>' +
                 '<tbody>' +
-                    row('Benzînxane', '⛽', st, true) +
-                    row('Terzixane', '🧵', sw, false) +
-                    row('Çapxaneyê', '🖨️', pr, false) +
-                    row('Avahiyan', '🏗️', co, false) +
+                    row('Benzînxane', '⛽', st, true,  false) +
+                    row('Terzixane',  '🧵', sw, false, true)  + // ✅ عام
+                    row('Çapxaneyê',  '🖨️', pr, false, false) +
+                    row('Avahiyan',   '🏗️', co, false, false) +
                 '</tbody>' +
                 '<tfoot>' +
                     '<tr class="t-total">' +
@@ -874,16 +974,25 @@ window.generalReports = {
                                 '<span class="t-proj-name">Para Giştî</span>' +
                             '</div>' +
                         '</td>' +
-                        cell(totalSalesUsd, { color: 't-pos', bold: true }) +
-                        cell(totalSalariesUsd, { bold: true }) +
+                        cell(totalSalesUsd,     { color: 't-pos', bold: true }) +
+                        cell(totalSalariesUsd,  { bold: true }) +
                         cell(totalMaterialsUsd, { bold: true }) +
-                        cell(totalGeneralUsd, { bold: true }) +
-                        cell(totalNetUsd, { color: totalNetUsd >= 0 ? 't-pos' : 't-neg', bold: true }) +
-                        cell(totalShareUsd, { color: 't-share', bold: true }) +
-                        cell(totalFinalUsd, { color: totalFinalUsd >= 0 ? 't-final' : 't-neg', bold: true }) +
+                        cell(totalGeneralUsd,   { bold: true }) +
+                        cell(totalNetUsd,       { color: totalNetUsd >= 0 ? 't-pos' : 't-neg', bold: true }) +
+                        cell(totalShareUsd,     { color: 't-share', bold: true }) +
+                        cell(totalFinalUsd,     { color: totalFinalUsd >= 0 ? 't-final' : 't-neg', bold: true }) +
                     '</tr>' +
                 '</tfoot>' +
             '</table>' +
+            '</div>' +
+
+            // ✅ حاشية توضح أن الخياطة تقرير عام وليست شهري
+            '<div class="t-alltime-footnote">' +
+                '<strong>Not (Têbînî):</strong> ' +
+                'Terzixane (🧵) — <strong>Raporê Giştî ye (All-Time)</strong>, ne raporê mehane ye. ' +
+                'Hemû daneyên dîrokê ji destpêkê heta îro tê de ne. ' +
+                'FEYDA DAWÎ ya Terzixaneyê = <strong>Feyda Çaverêkirî ya Dawî</strong> ' +
+                '(piştî firotina hemû stoqan, berhevkirina hemû deynan, dakêşana hemû xerc, meaş û para rêvebir 25%).' +
             '</div>' +
         '</section>';
     },
@@ -1286,6 +1395,13 @@ generalReports.init();
     color: var(--rpt-red);
 }
 
+/* ✅ شارة "عام" الذهبية */
+.tab-badge-all {
+    background: linear-gradient(135deg, #fbbf24, #f59e0b) !important;
+    color: #78350f !important;
+    font-weight: 800 !important;
+}
+
 .rpt-tab-panel {
     display: none;
     background: #fff;
@@ -1298,6 +1414,48 @@ generalReports.init();
 }
 .rpt-tab-panel.active {
     display: block;
+}
+
+/* ================================================================
+   All-Time Note (بانر الخياطة عام)
+   ================================================================ */
+.rpt-alltime-note {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    background: linear-gradient(135deg, #eef2ff, #e0e7ff);
+    border: 1px solid #c7d2fe;
+    border-right: 4px solid #4f46e5;
+    border-radius: 12px;
+    padding: 14px 18px;
+    margin-bottom: 20px;
+    font-size: 13.5px;
+    color: #3730a3;
+    line-height: 1.7;
+}
+.rpt-alltime-note i {
+    font-size: 20px;
+    color: #4f46e5;
+    flex-shrink: 0;
+    margin-top: 2px;
+}
+.rpt-alltime-note strong {
+    color: #1e1b4b;
+}
+
+.rpt-alltime-tag {
+    display: inline-block;
+    background: linear-gradient(135deg, #fbbf24, #f59e0b);
+    color: #78350f;
+    font-size: 10px;
+    font-weight: 800;
+    padding: 3px 9px;
+    border-radius: 6px;
+    letter-spacing: .04em;
+    margin-right: 8px;
+    vertical-align: middle;
+    text-transform: uppercase;
+    box-shadow: 0 1px 3px rgba(245,158,11,.3);
 }
 
 /* ================================================================
@@ -1919,6 +2077,39 @@ generalReports.init();
     font-size: 13px !important;
 }
 
+/* ============ ALL-TIME BADGE + FOOTNOTE ============ */
+.t-alltime-badge {
+    display: inline-block;
+    background: linear-gradient(135deg, #fbbf24, #f59e0b);
+    color: #78350f;
+    font-size: 7px;
+    font-weight: 900;
+    padding: 2px 6px;
+    border-radius: 4px;
+    letter-spacing: .06em;
+    margin-left: 5px;
+    text-transform: uppercase;
+    box-shadow: 0 1px 2px rgba(245,158,11,.3);
+    vertical-align: middle;
+}
+.t-alltime-footnote {
+    margin-top: 10px;
+    padding: 9px 14px;
+    background: #fef3c7;
+    border-left: 4px solid #f59e0b;
+    border-radius: 6px;
+    font-size: 8.5px;
+    color: #78350f;
+    font-weight: 600;
+    line-height: 1.6;
+    page-break-inside: avoid;
+    break-inside: avoid;
+}
+.t-alltime-footnote strong {
+    color: #92400e;
+    font-weight: 800;
+}
+
 /* ============ FOOTER ============ */
 .rpt-clean-foot {
     display: flex;
@@ -1982,62 +2173,9 @@ generalReports.init();
     .rpt-unified-grid {
         grid-template-columns: 1fr;
     }
-    .rpt-clean-hero {
-        flex-direction: column;
-        align-items: flex-start;
-        gap: 14px;
-    }
-    .hero-right {
-        flex-wrap: wrap;
-    }
-}
-@media (max-width: 480px) {
-    .rpt-kpis {
-        grid-template-columns: 1fr;
-    }
-    .hero-amount {
-        font-size: 24px;
-    }
-}
-
-/* ================================================================
-   Print media — A4 Landscape
-   ================================================================ */
-@media print {
-    body {
-        -webkit-print-color-adjust: exact !important;
-        print-color-adjust: exact !important;
-    }
-    .rpt-doc.rpt-doc-clean {
-        padding: 0;
-        max-width: 100%;
-    }
-    .rpt-clean-head {
-        page-break-after: avoid;
-        break-after: avoid;
-    }
-    .rpt-clean-hero {
-        page-break-after: avoid;
-        break-after: avoid;
-    }
-    .table-section-head {
-        page-break-after: avoid;
-        break-after: avoid;
-    }
-    .t-table thead {
-        display: table-header-group;
-    }
-    .t-row {
-        page-break-inside: avoid;
-        break-inside: avoid;
-    }
-    .t-total {
-        page-break-inside: avoid;
-        break-inside: avoid;
-    }
-    @page {
-        size: A4 landscape;
-        margin: 1cm;
+    .rpt-alltime-note {
+        font-size: 12.5px;
+        padding: 12px 14px;
     }
 }
 </style>
