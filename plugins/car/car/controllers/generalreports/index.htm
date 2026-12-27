@@ -6,7 +6,7 @@
             <div class="rpt-header-icon"><i class="icon icon-chart-pie"></i></div>
             <div>
                 <h1>التقارير الموحّدة</h1>
-                <p>عرض موحّد لجميع المشاريع — محطة الوقود، الخياطة، الطباعة، الإنشاءات</p>
+                <p>عرض موحّد لجميع المشاريع — محطة الوقود، الطباعة، الإنشاءات</p>
             </div>
         </div>
         <div class="rpt-header-actions">
@@ -83,7 +83,6 @@
 
     <!-- Tab panels -->
     <div class="rpt-tab-panel active" id="tab-station"></div>
-    <div class="rpt-tab-panel" id="tab-sewing"></div>
     <div class="rpt-tab-panel" id="tab-printer"></div>
     <div class="rpt-tab-panel" id="tab-constructions"></div>
 
@@ -146,7 +145,7 @@ window.generalReports = {
         var self = this;
         $('#unifiedPanel').html('<div class="rpt-loading"><div class="spinner"></div><div>جاري اختبار الاتصال بكل مشروع...</div></div>');
         $('#tabsBar').html('');
-        $('#tab-station, #tab-sewing, #tab-printer, #tab-constructions').html('').removeClass('active');
+        $('#tab-station, #tab-printer, #tab-constructions').html('').removeClass('active');
 
         $.request('onTestConnections', {
             success: function (response) {
@@ -224,7 +223,6 @@ window.generalReports = {
         this.renderUnifiedSummary(data);
         this.renderTabs(data);
         this.renderStationTab(data.station, data.rate);
-        this.renderSewingTab(data.sewing);
         this.renderPrinterTab(data.printer);
         this.renderConstructionsTab(data.constructions);
         this.switchTab(this.activeTab || 'station');
@@ -245,13 +243,11 @@ window.generalReports = {
     renderUnifiedSummary: function (data) {
         var rate = parseFloat(data.rate) || 15000;
         var st = this.extractStation(data.station, rate);
-        var sw = this.extractSewing(data.sewing);
         var pr = this.extractPrinter(data.printer);
         var co = this.extractConstructions(data.constructions);
 
         var totalFinalUsd = 0, totalSalesUsd = 0;
         if (st) { totalFinalUsd += st.finalProfitUsd; totalSalesUsd += st.salesUsd; }
-        if (sw) { totalFinalUsd += sw.finalProfit; totalSalesUsd += sw.sales; }
         if (pr) { totalFinalUsd += pr.finalProfit; totalSalesUsd += pr.sales; }
         if (co) { totalFinalUsd += co.finalProfit; totalSalesUsd += co.sales; }
 
@@ -278,11 +274,6 @@ window.generalReports = {
                 '<div class="val">' + this.fmt(st.sales) + ' ل.س</div>' +
                 '<div class="sub">الربح: ' + this.fmt(st.finalProfit) + ' ل.س / $' + this.fmt(st.finalProfitUsd) + '</div>' +
                 '</div>' : '') +
-            (sw ? '<div class="rpt-unified-item">' +
-                '<div class="lbl">الخياطة (USD) <span style="background:#fbbf24;color:#78350f;font-size:9px;padding:2px 6px;border-radius:4px;margin-right:4px;font-weight:800;">عام</span></div>' +
-                '<div class="val">$' + this.fmt(sw.sales) + '</div>' +
-                '<div class="sub">الفائدة النهائية بعد تحصيل الديون + بيع المخزون: $' + this.fmt(sw.netProfit) + '</div>' +
-                '</div>' : '') +
             (pr ? '<div class="rpt-unified-item">' +
                 '<div class="lbl">الطباعة (USD)</div>' +
                 '<div class="val">$' + this.fmt(pr.sales) + '</div>' +
@@ -299,22 +290,20 @@ window.generalReports = {
     },
 
     // ============================================================
-    //  التبويبات — عربي (مع شارة "عام" للخياطة)
+    //  التبويبات — عربي
     // ============================================================
     renderTabs: function (data) {
         var tabs = [
-            { key: 'station',       label: 'محطة الوقود', icon: 'icon-gas-pump',  allTime: false },
-            { key: 'sewing',        label: 'الخياطة',    icon: 'icon-cut',       allTime: true  },
-            { key: 'printer',       label: 'الطباعة',    icon: 'icon-print',     allTime: false },
-            { key: 'constructions', label: 'الإنشاءات',  icon: 'icon-building',  allTime: false }
+            { key: 'station',       label: 'محطة الوقود', icon: 'icon-gas-pump'  },
+            { key: 'printer',       label: 'الطباعة',    icon: 'icon-print'     },
+            { key: 'constructions', label: 'الإنشاءات',  icon: 'icon-building'  }
         ];
         var html = '';
         $.each(tabs, function (i, t) {
             var res = data[t.key];
             var err = !res || !res.success;
             var badges = '';
-            if (t.allTime) badges += '<span class="tab-badge tab-badge-all">عام</span>';
-            if (err)       badges += '<span class="tab-badge" style="background:#fee2e2;color:#dc2626">خطأ</span>';
+            if (err) badges += '<span class="tab-badge" style="background:#fee2e2;color:#dc2626">خطأ</span>';
             html += '<button class="rpt-tab ' + (err ? 'error' : '') + '" data-tab="' + t.key + '">' +
                 '<i class="icon ' + t.icon + '"></i><span>' + t.label + '</span>' + badges + '</button>';
         });
@@ -363,294 +352,6 @@ window.generalReports = {
                 '<div class="rpt-table-wrap"><table class="rpt-table"><thead><tr><th>#</th><th>الموظف</th><th>الأساسي</th><th>الخصومات</th><th>المكافآت</th><th>الصافي</th><th>المركز</th></tr></thead><tbody>';
             $.each(d.salaries_details, function (i, r) {
                 html += '<tr><td>' + (i + 1) + '</td><td>' + generalReports.esc(r.employee) + '</td><td>' + r.basic_salary + '</td><td class="rpt-neg">' + r.deductions + '</td><td class="rpt-pos">' + r.rewards + '</td><td class="rpt-pos"><strong>' + r.net_salary + '</strong></td><td>' + generalReports.esc(r.center) + '</td></tr>';
-            });
-            html += '</tbody></table></div></div>';
-        }
-        el.html(html);
-    },
-
-    // ============================================================
-    //  الخياطة — عربي (تقرير عام + الربح عند تحصيل الديون + الربح المتوقع)
-    // ============================================================
-    renderSewingTab: function (res) {
-        var el = $('#tab-sewing');
-        if (!res || !res.success) {
-            el.html('<div class="rpt-error"><i class="icon icon-exclamation-triangle"></i> ' +
-                (res && res.message ? res.message : 'فشل الاتصال بالمشروع') + '</div>');
-            return;
-        }
-        var d = res.data, s = d.summary || {};
-        var fpObj = d.final_profit || {};
-
-        // ✅ بانر تقرير عام
-        var allTimeNote =
-            '<div class="rpt-alltime-note">' +
-                '<i class="icon icon-info-circle"></i>' +
-                '<div>' +
-                    '<strong>تقرير عام (All-Time)</strong> — يشمل كامل بيانات ورشة الخياطة من البداية حتى اليوم، ' +
-                    'ولا يتأثر بفلتر التاريخ (يومي / شهري / سنوي / مخصص).' +
-                '</div>' +
-            '</div>';
-
-        // ⭐ سيناريو (1): الربح عند تحصيل جميع الديون (بدون بيع المخزون)
-        var debtCollectionProfit       = s.profit_after_debt_collection || '0.00';
-        var debtCollectionAfterManager = s.profit_after_debt_collection_after_manager || '0.00';
-        var debtBreakdown              = s.profit_after_debt_collection_breakdown || {};
-        var totalDebtToCollect         = debtBreakdown.total_debt_to_collect || s.total_outstanding_debt || '0.00';
-        var totalPaidAlready           = debtBreakdown.total_paid_already || s.total_paids || '0.00';
-        var totalInvoiced              = debtBreakdown.total_invoiced || s.proj_total_invoiced || '0.00';
-        var totalCosts                 = debtBreakdown.total_costs || '0.00';
-        var managerShareDebt           = debtBreakdown.manager_share_25pct || '0.00';
-
-        // ⭐ سيناريو (2): الفائدة النهائية = تحصيل الديون + بيع المخزون المتبقي
-        var finalProfitBefore          = fpObj.profit
-                                        || s.final_profit
-                                        || s.final_expected_profit
-                                        || s.expected_profit
-                                        || s.proj_grand_total_profit
-                                        || s.net_profit
-                                        || '0.00';
-        var finalProfitAfter           = fpObj.profit_after_manager
-                                        || s.final_profit_after_manager
-                                        || s.final_expected_profit_after_manager
-                                        || s.expected_profit_after_manager
-                                        || s.grand_profit_after_manager
-                                        || s.net_profit_after_manager
-                                        || '0.00';
-        var managerShareFinal          = fpObj.manager_share_25pct
-                                        || s.manager_share_grand_profit
-                                        || '0.00';
-        var expectedCash               = s.proj_expected_cash || '0.00';
-
-        // ملخص عام
-        var totalSales      = s.total_sales || '0.00';
-        var totalSalaries   = s.total_salaries || '0.00';
-        var totalPurchases  = s.total_purchases || '0.00';
-        var totalExpenses   = s.total_expenses || '0.00';
-        var totalCogs       = s.proj_total_cogs || s.total_costs || '0.00';
-
-        // ============================================================
-        //  🟦 بطاقة رئيسية (1): الفائدة النهائية (تحصيل الديون + بيع المخزون)
-        // ============================================================
-        var finalProfitCard =
-            '<div class="rpt-debt-hero" style="background:linear-gradient(135deg,#059669 0%,#10b981 100%);">' +
-                '<div class="rpt-debt-hero-main">' +
-                    '<div class="rpt-debt-hero-icon"><i class="icon icon-trophy"></i></div>' +
-                    '<div class="rpt-debt-hero-body">' +
-                        '<div class="rpt-debt-hero-label">' +
-                            '⭐ الفائدة النهائية (بعد تحصيل الديون + بيع المخزون) ' +
-                            '<span class="rpt-alltime-tag">عام</span>' +
-                        '</div>' +
-                        '<div class="rpt-debt-hero-value">$' + finalProfitBefore + '</div>' +
-                        '<div class="rpt-debt-hero-hint">' +
-                            '<strong>لو حصّلت كل الديون + بِعت كل المتبقي</strong>' +
-                            '<br>' +
-                            '<span style="opacity:.9;">' +
-                                'بعد حصة رئيس الورشة (25%): <strong>$' + finalProfitAfter + '</strong>' +
-                                ' — حصة المدير: <strong>$' + managerShareFinal + '</strong>' +
-                            '</span>' +
-                        '</div>' +
-                    '</div>' +
-                '</div>' +
-                '<div class="rpt-debt-hero-breakdown">' +
-                    '<div class="rpt-debt-bd-item">' +
-                        '<span class="rpt-debt-bd-icon">💰</span>' +
-                        '<span class="rpt-debt-bd-label">السيولة المتوقعة</span>' +
-                        '<span class="rpt-debt-bd-value">$' + expectedCash + '</span>' +
-                    '</div>' +
-                '</div>' +
-            '</div>';
-
-        // ============================================================
-        //  🟨 بطاقة ثانوية: الربح عند تحصيل جميع الديون فقط
-        // ============================================================
-        var debtCollectionCard =
-            '<div class="rpt-debt-hero" style="background:linear-gradient(135deg,#1e40af 0%,#3b82f6 100%);">' +
-                '<div class="rpt-debt-hero-main">' +
-                    '<div class="rpt-debt-hero-icon"><i class="icon icon-hand-holding-usd"></i></div>' +
-                    '<div class="rpt-debt-hero-body">' +
-                        '<div class="rpt-debt-hero-label">' +
-                            '💰 الربح عند تحصيل جميع الديون فقط (بدون بيع المخزون) ' +
-                            '<span class="rpt-alltime-tag">عام</span>' +
-                        '</div>' +
-                        '<div class="rpt-debt-hero-value">$' + debtCollectionProfit + '</div>' +
-                        '<div class="rpt-debt-hero-hint">' +
-                            '<strong>لو حصّلت كل الديون فقط</strong> — بدون بيع المخزون المتبقي' +
-                            '<br>' +
-                            '<span style="opacity:.9;">' +
-                                'بعد حصة رئيس الورشة (25%): <strong>$' + debtCollectionAfterManager + '</strong>' +
-                                ' — حصة المدير: <strong>$' + managerShareDebt + '</strong>' +
-                            '</span>' +
-                        '</div>' +
-                    '</div>' +
-                '</div>' +
-                '<div class="rpt-debt-hero-breakdown">' +
-                    '<div class="rpt-debt-bd-item">' +
-                        '<span class="rpt-debt-bd-icon">📄</span>' +
-                        '<span class="rpt-debt-bd-label">إجمالي الفواتير</span>' +
-                        '<span class="rpt-debt-bd-value">$' + totalInvoiced + '</span>' +
-                    '</div>' +
-                    '<div class="rpt-debt-bd-item">' +
-                        '<span class="rpt-debt-bd-icon">🏭</span>' +
-                        '<span class="rpt-debt-bd-label">إجمالي التكاليف</span>' +
-                        '<span class="rpt-debt-bd-value rpt-neg">$' + totalCosts + '</span>' +
-                    '</div>' +
-                    '<div class="rpt-debt-bd-item">' +
-                        '<span class="rpt-debt-bd-icon">✅</span>' +
-                        '<span class="rpt-debt-bd-label">تم تحصيله</span>' +
-                        '<span class="rpt-debt-bd-value">$' + totalPaidAlready + '</span>' +
-                    '</div>' +
-                    '<div class="rpt-debt-bd-item rpt-debt-bd-pending">' +
-                        '<span class="rpt-debt-bd-icon">⏳</span>' +
-                        '<span class="rpt-debt-bd-label">الديون المتبقية</span>' +
-                        '<span class="rpt-debt-bd-value">$' + totalDebtToCollect + '</span>' +
-                    '</div>' +
-                '</div>' +
-            '</div>';
-
-        // ============================================================
-        //  KPI Cards
-        // ============================================================
-        var html = allTimeNote + finalProfitCard + debtCollectionCard + '<div class="rpt-kpis">' +
-            '<div class="rpt-kpi">' +
-                '<div class="rpt-kpi-top"><span class="rpt-kpi-label">إجمالي المبيعات</span>' +
-                    '<span class="rpt-kpi-icon rpt-blue"><i class="icon icon-coins"></i></span></div>' +
-                '<div class="rpt-kpi-value">$' + totalSales + '</div>' +
-                '<div class="rpt-kpi-hint">USD — كل الفترات</div>' +
-            '</div>' +
-            '<div class="rpt-kpi">' +
-                '<div class="rpt-kpi-top"><span class="rpt-kpi-label">الرواتب الكلية</span>' +
-                    '<span class="rpt-kpi-icon rpt-indigo"><i class="icon icon-users"></i></span></div>' +
-                '<div class="rpt-kpi-value">$' + totalSalaries + '</div>' +
-                '<div class="rpt-kpi-hint">USD — كل الفترات</div>' +
-            '</div>' +
-            '<div class="rpt-kpi">' +
-                '<div class="rpt-kpi-top"><span class="rpt-kpi-label">إجمالي المصاريف</span>' +
-                    '<span class="rpt-kpi-icon rpt-orange"><i class="icon icon-receipt"></i></span></div>' +
-                '<div class="rpt-kpi-value">$' + totalExpenses + '</div>' +
-                '<div class="rpt-kpi-hint">مصاريف عامة</div>' +
-            '</div>' +
-            '<div class="rpt-kpi" style="background:linear-gradient(135deg,#ecfdf5,#d1fae5);border-right:4px solid #059669;">' +
-                '<div class="rpt-kpi-top"><span class="rpt-kpi-label">⭐ الفائدة النهائية</span>' +
-                    '<span class="rpt-kpi-icon rpt-emerald"><i class="icon icon-trophy"></i></span></div>' +
-                '<div class="rpt-kpi-value" style="color:#047857">$' + finalProfitBefore + '</div>' +
-                '<div class="rpt-kpi-hint">بعد بيع المخزون + تحصيل الديون</div>' +
-            '</div>' +
-        '</div>';
-
-        // ============================================================
-        //  جدول تفصيلي: مقارنة السيناريوهين
-        // ============================================================
-        html += '<div class="rpt-card">' +
-            '<div class="rpt-card-head">' +
-                '<h3><i class="icon icon-calculator"></i> مقارنة السيناريوهين ' +
-                    '<span class="rpt-alltime-tag">عام</span></h3>' +
-                '<span class="rpt-pill">تفصيل الحساب</span>' +
-            '</div>' +
-            '<div class="rpt-table-wrap">' +
-            '<table class="rpt-table">' +
-                '<thead><tr>' +
-                    '<th>#</th>' +
-                    '<th>السيناريو</th>' +
-                    '<th>المعادلة</th>' +
-                    '<th>قبل حصة المدير</th>' +
-                    '<th>بعد حصة المدير (75%)</th>' +
-                '</tr></thead>' +
-                '<tbody>' +
-                    '<tr style="background:#eff6ff;">' +
-                        '<td>1</td>' +
-                        '<td><strong>💰 تحصيل جميع الديون فقط</strong><br>' +
-                            '<span style="font-size:11px;color:#6b7280;">بدون بيع المخزون المتبقي</span></td>' +
-                        '<td style="font-size:12px;">الفواتير − التكاليف − مصاريف − رواتب</td>' +
-                        '<td class="rpt-pos"><strong>$' + debtCollectionProfit + '</strong></td>' +
-                        '<td class="rpt-pos"><strong>$' + debtCollectionAfterManager + '</strong></td>' +
-                    '</tr>' +
-                    '<tr style="background:#f0fdf4;">' +
-                        '<td>2</td>' +
-                        '<td><strong>⭐ الفائدة النهائية (تحصيل الديون + بيع المخزون)</strong><br>' +
-                            '<span style="font-size:11px;color:#6b7280;">بيع كل المتبقي + تحصيل كل الديون</span></td>' +
-                        '<td style="font-size:12px;">(الفواتير + بيع المتبقي) − (التكاليف + تكلفة المتبقي + مصاريف + رواتب)</td>' +
-                        '<td class="rpt-pos"><strong>$' + finalProfitBefore + '</strong></td>' +
-                        '<td class="rpt-pos"><strong>$' + finalProfitAfter + '</strong></td>' +
-                    '</tr>' +
-                '</tbody>' +
-            '</table>' +
-            '</div>' +
-        '</div>';
-
-        // ============================================================
-        //  جدول تفصيل السيناريو (1) — الربح عند تحصيل الديون
-        // ============================================================
-        html += '<div class="rpt-card">' +
-            '<div class="rpt-card-head">' +
-                '<h3><i class="icon icon-list-ul"></i> تفصيل حساب الربح عند تحصيل الديون</h3>' +
-                '<span class="rpt-pill">السيناريو (1)</span>' +
-            '</div>' +
-            '<div class="rpt-table-wrap">' +
-            '<table class="rpt-table">' +
-                '<thead><tr><th>#</th><th>البند</th><th>القيمة</th><th>الوصف</th></tr></thead>' +
-                '<tbody>' +
-                    '<tr><td>1</td><td>📄 إجمالي الفواتير</td>' +
-                        '<td class="rpt-pos"><strong>$' + totalInvoiced + '</strong></td>' +
-                        '<td>كل الطلبات (سعر البيع)</td></tr>' +
-                    '<tr><td>2</td><td>🏭 تكلفة البضاعة المباعة (COGS)</td>' +
-                        '<td class="rpt-neg">$' + (debtBreakdown.total_cogs || totalCogs) + '</td>' +
-                        '<td>تكلفة ما تم بيعه</td></tr>' +
-                    '<tr><td>3</td><td>🧾 المصاريف العامة</td>' +
-                        '<td class="rpt-neg">$' + (debtBreakdown.total_expenses || totalExpenses) + '</td>' +
-                        '<td>مصاريف الورشة</td></tr>' +
-                    '<tr><td>4</td><td>👥 الرواتب</td>' +
-                        '<td class="rpt-neg">$' + (debtBreakdown.total_salaries || totalSalaries) + '</td>' +
-                        '<td>كل الرواتب</td></tr>' +
-                    '<tr style="background:#fef3c7;">' +
-                        '<td>5</td><td><strong>📊 إجمالي التكاليف</strong></td>' +
-                        '<td class="rpt-neg"><strong>$' + totalCosts + '</strong></td>' +
-                        '<td>COGS + مصاريف + رواتب</td></tr>' +
-                    '<tr style="background:linear-gradient(90deg,#10b981,#059669);color:#fff;">' +
-                        '<td>6</td><td><strong>💰 الربح عند تحصيل الديون</strong></td>' +
-                        '<td><strong>$' + debtCollectionProfit + '</strong></td>' +
-                        '<td>الفواتير − التكاليف</td></tr>' +
-                    '<tr style="background:#fef3c7;">' +
-                        '<td>7</td><td>👔 حصة رئيس الورشة (25%)</td>' +
-                        '<td>$' + managerShareDebt + '</td>' +
-                        '<td>تُخصم من الربح</td></tr>' +
-                    '<tr style="background:#dcfce7;">' +
-                        '<td>8</td><td><strong>🏭 الربح بعد حصة المدير</strong></td>' +
-                        '<td><strong>$' + debtCollectionAfterManager + '</strong></td>' +
-                        '<td>الباقي للورشة (75%)</td></tr>' +
-                    '<tr><td>9</td><td>✅ تم تحصيله فعلياً</td>' +
-                        '<td>$' + totalPaidAlready + '</td>' +
-                        '<td>ما استُلم حتى الآن</td></tr>' +
-                    '<tr><td>10</td><td>⏳ الديون المتبقية</td>' +
-                        '<td class="rpt-neg"><strong>$' + totalDebtToCollect + '</strong></td>' +
-                        '<td>ما يجب تحصيله</td></tr>' +
-                '</tbody>' +
-            '</table>' +
-            '</div>' +
-        '</div>';
-
-        // ============================================================
-        //  الطلبات
-        // ============================================================
-        if (d.orders && d.orders.length > 0) {
-            html += '<div class="rpt-card">' +
-                '<div class="rpt-card-head">' +
-                    '<h3><i class="icon icon-list-ul"></i> تفاصيل الطلبات ' +
-                        '<span class="rpt-alltime-tag">عام</span></h3>' +
-                    '<span class="rpt-pill">' + d.orders.length + ' طلب</span>' +
-                '</div>' +
-                '<div class="rpt-table-wrap"><table class="rpt-table"><thead><tr>' +
-                    '<th>#</th><th>العميل</th><th>الموديل</th><th>الكمية</th>' +
-                    '<th>سعر البيع</th><th>المدفوع</th><th>المتبقي</th>' +
-                '</tr></thead><tbody>';
-            $.each(d.orders, function (i, r) {
-                html += '<tr><td>' + (i + 1) + '</td>' +
-                    '<td>' + generalReports.esc(r.customer) + '</td>' +
-                    '<td>' + generalReports.esc(r.model) + '</td>' +
-                    '<td>' + r.quantity + '</td>' +
-                    '<td class="rpt-pos">' + r.selling_price + '</td>' +
-                    '<td>' + r.total_paid + '</td>' +
-                    '<td class="rpt-neg">' + r.remaining + '</td></tr>';
             });
             html += '</tbody></table></div></div>';
         }
@@ -740,82 +441,6 @@ window.generalReports = {
             materialsUsd: materials / rate, otherExpensesUsd: costOfGoods / rate,
             generalTotalUsd: generalTotal / rate,
             netProfitUsd: netProfit / rate, finalProfitUsd: netProfit / rate
-        };
-    },
-
-    // ✅ الخياطة — تقرير عام + الفائدة النهائية بعد تحصيل الديون + بيع المخزون
-    extractSewing: function (res) {
-        if (!res || !res.success) return null;
-        var d = res.data || {}, s = d.summary || {};
-        var fp = d.final_profit || {};
-
-        var sales     = this.num(s.total_sales_raw || s.total_sales);
-        var salaries  = this.num(s.total_salaries);
-        var materials = this.num(s.total_purchases);
-        var costs     = this.num(s.total_costs);
-        var expenses  = this.num(s.total_expenses);
-
-        // ⭐ الفائدة النهائية (بعد تحصيل الديون + بيع المخزون، قبل حصة المدير)
-        var netProfit = this.num(
-            fp.profit_numeric
-            || fp.profit
-            || s.final_profit
-            || s.final_expected_profit
-            || s.expected_profit
-            || s.proj_grand_total_profit
-            || s.net_profit
-        );
-
-        // ⭐ حصة رئيس الورشة (25%)
-        var managerShare = this.num(
-            fp.manager_share_25pct
-            || s.manager_share_grand_profit
-            || s.manager_share_net_profit
-            || s.manager_share
-        ) || (netProfit * 0.25);
-
-        // ⭐ الفائدة النهائية بعد حصة المدير (75%)
-        var finalProfit = this.num(
-            fp.profit_after_manager_numeric
-            || fp.profit_after_manager
-            || s.final_profit_after_manager
-            || s.final_expected_profit_after_manager
-            || s.grand_profit_after_manager
-            || s.net_profit_after_manager
-        ) || (netProfit - managerShare);
-
-        // ⭐ سيناريو (1): الفائدة عند تحصيل الديون فقط (بدون بيع المخزون)
-        var debtCollectionOnly = this.num(
-            s.profit_after_debt_collection
-            || 0
-        );
-        var debtCollectionAfterManager = this.num(
-            s.profit_after_debt_collection_after_manager
-            || 0
-        );
-
-        return {
-            sales: sales,
-            salaries: salaries,
-            materials: materials,
-            otherExpenses: costs + expenses,
-            generalTotal: costs + expenses + salaries,
-            netProfit: netProfit,
-            finalProfit: finalProfit,
-            share: managerShare,
-            shareUsd: managerShare,
-            shareLabel: 'Para Rêveber',
-            sharePct: 25,
-            isAllTime: true,
-            debtCollectionOnly: debtCollectionOnly,
-            debtCollectionAfterManager: debtCollectionAfterManager,
-            salesUsd: sales,
-            salariesUsd: salaries,
-            materialsUsd: materials,
-            otherExpensesUsd: costs + expenses,
-            generalTotalUsd: costs + expenses + salaries,
-            netProfitUsd: netProfit,
-            finalProfitUsd: finalProfit
         };
     },
 
@@ -989,16 +614,11 @@ window.generalReports = {
             '.t-total .t-share, .t-total .t-share .t-main { color:#c4b5fd !important; }',
             '.t-total .t-final, .t-total .t-final .t-main { color:#fbbf24 !important; font-size:12px !important; }',
 
-            /* ALL-TIME BADGE + FOOTNOTE */
-            '.t-alltime-badge { display:inline-block; background:linear-gradient(135deg,#fbbf24,#f59e0b); color:#78350f; font-size:7px; font-weight:900; padding:2px 6px; border-radius:4px; letter-spacing:.06em; margin-left:5px; text-transform:uppercase; box-shadow:0 1px 2px rgba(245,158,11,.3); vertical-align:middle; }',
-            '.t-alltime-footnote { margin-top:10px; padding:9px 14px; background:#fef3c7; border-left:4px solid #f59e0b; border-radius:6px; font-size:8.5px; color:#78350f; font-weight:600; line-height:1.6; page-break-inside:avoid; break-inside:avoid; }',
-            '.t-alltime-footnote strong { color:#92400e; font-weight:800; }',
-
             /* FOOT */
             '.rpt-clean-foot { display:flex; justify-content:space-between; align-items:center; margin-top:16px; padding-top:10px; border-top:1px solid #e5e7eb; font-size:8px; color:#9ca3af; font-weight:600; }',
 
             /* PRINT */
-            '@media print { .rpt-doc { padding:0; max-width:100%; } .rpt-clean-head, .rpt-clean-hero, .table-section-head { page-break-after:avoid; break-after:avoid; } .t-row, .t-total, .t-alltime-footnote { page-break-inside:avoid; break-inside:avoid; } .t-table thead { display:table-header-group; } }'
+            '@media print { .rpt-doc { padding:0; max-width:100%; } .rpt-clean-head, .rpt-clean-hero, .table-section-head { page-break-after:avoid; break-after:avoid; } .t-row, .t-total { page-break-inside:avoid; break-inside:avoid; } .t-table thead { display:table-header-group; } }'
         ].join('\n');
     },
 
@@ -1011,14 +631,13 @@ window.generalReports = {
         var now    = new Date().toLocaleString('en-GB');
 
         var st = this.extractStation(data.station, rate);
-        var sw = this.extractSewing(data.sewing);
         var pr = this.extractPrinter(data.printer);
         var co = this.extractConstructions(data.constructions);
 
         var totalSalesUsd = 0, totalSalariesUsd = 0, totalGeneralUsd = 0,
             totalMaterialsUsd = 0, totalNetUsd = 0, totalShareUsd = 0, totalFinalUsd = 0;
 
-        [st, sw, pr, co].forEach(function (item) {
+        [st, pr, co].forEach(function (item) {
             if (!item) return;
             totalSalesUsd     += item.salesUsd || 0;
             totalSalariesUsd  += item.salariesUsd || 0;
@@ -1076,7 +695,7 @@ window.generalReports = {
             '</div>';
 
         // MAIN TABLE
-        html += this.buildUnifiedTable(st, sw, pr, co, rate,
+        html += this.buildUnifiedTable(st, pr, co, rate,
             totalSalesUsd, totalSalariesUsd, totalGeneralUsd, totalMaterialsUsd,
             totalNetUsd, totalShareUsd, totalFinalUsd);
 
@@ -1092,9 +711,9 @@ window.generalReports = {
     },
 
     // ============================================================
-    //  Single Unified Table (Kurmancî) — مع شارة "عام" + حاشية
+    //  Single Unified Table (Kurmancî)
     // ============================================================
-    buildUnifiedTable: function (st, sw, pr, co, rate,
+    buildUnifiedTable: function (st, pr, co, rate,
         totalSalesUsd, totalSalariesUsd, totalGeneralUsd, totalMaterialsUsd,
         totalNetUsd, totalShareUsd, totalFinalUsd) {
 
@@ -1125,13 +744,12 @@ window.generalReports = {
 
         var dash = '<td class="t-cell t-num t-empty">—</td>';
 
-        var row = function (name, emoji, data, isSyp, isAllTime) {
+        var row = function (name, emoji, data, isSyp) {
             if (!data) {
                 return '<tr class="t-row t-row-empty">' +
                     '<td class="t-cell t-name">' +
                         '<div class="t-proj"><span class="t-emoji">' + emoji + '</span>' +
                         '<span class="t-proj-name">' + name + '</span>' +
-                        (isAllTime ? '<span class="t-alltime-badge">عام</span>' : '') +
                         '</div>' +
                     '</td>' +
                     '<td colspan="6" class="t-cell t-empty-row">Daneyên Tune</td>' +
@@ -1147,7 +765,6 @@ window.generalReports = {
                         '<span class="t-emoji">' + emoji + '</span>' +
                         '<span class="t-proj-name">' + name + '</span>' +
                         (isSyp ? '<span class="t-currency-tag">SYP</span>' : '') +
-                        (isAllTime ? '<span class="t-alltime-badge">عام</span>' : '') +
                     '</div>' +
                 '</td>' +
                 cell(data.sales,        { isSyp: isSyp, color: 't-pos' }) +
@@ -1161,24 +778,6 @@ window.generalReports = {
                 cell(data.finalProfit,  { isSyp: isSyp, color: finalColor, bold: true }) +
             '</tr>';
         };
-
-        // ⭐ حاشية الخياطة
-        var sewingFootnote = '';
-        if (sw && sw.netProfit > 0) {
-            sewingFootnote =
-                '<br><strong style="color:#92400e;">FEYDA DAWÎ ya Terzixaneyê (🧵)</strong> = ' +
-                '<strong>Feyda Piştî Berhevkirina Hemû Deynan + Firotina Hemû Stoqan</strong> ' +
-                '(piştî berhevkirina hemû deynan + firotina hemû stoqan − hemû xerc, meaş û para rêvebir 25%).' +
-                '<br>💰 Feyda beriya para rêvebir: <strong>$' + this.fmt(sw.netProfit) + '</strong>' +
-                ' — Para rêvebir (25%): <strong>$' + this.fmt(sw.share) + '</strong>' +
-                ' — Piştî para rêvebir (75%): <strong>$' + this.fmt(sw.finalProfit) + '</strong>';
-        }
-        if (sw && sw.debtCollectionOnly > 0) {
-            sewingFootnote +=
-                '<br>💡 <strong>Alternatîf — Tenê Deyn (bê firotina stoqan):</strong> ' +
-                'Feyda Piştî Berhevkirina Deynan Tenê = <strong>$' + this.fmt(sw.debtCollectionOnly) + '</strong>' +
-                ' (piştî para rêvebir: <strong>$' + this.fmt(sw.debtCollectionAfterManager) + '</strong>).';
-        }
 
         return '<section class="rpt-clean-table-section">' +
             '<div class="table-section-head">' +
@@ -1204,10 +803,9 @@ window.generalReports = {
                     '</tr>' +
                 '</thead>' +
                 '<tbody>' +
-                    row('Benzînxane', '⛽', st, true,  false) +
-                    row('Terzixane',  '🧵', sw, false, true)  +
-                    row('Çapxaneyê',  '🖨️', pr, false, false) +
-                    row('Avahiyan',   '🏗️', co, false, false) +
+                    row('Benzînxane', '⛽', st, true)  +
+                    row('Çapxaneyê',  '🖨️', pr, false) +
+                    row('Avahiyan',   '🏗️', co, false) +
                 '</tbody>' +
                 '<tfoot>' +
                     '<tr class="t-total">' +
@@ -1227,13 +825,6 @@ window.generalReports = {
                     '</tr>' +
                 '</tfoot>' +
             '</table>' +
-            '</div>' +
-
-            '<div class="t-alltime-footnote">' +
-                '<strong>Not (Têbînî):</strong> ' +
-                'Terzixane (🧵) — <strong>Raporê Giştî ye (All-Time)</strong>, ne raporê mehane ye. ' +
-                'Hemû daneyên dîrokê ji destpêkê heta îro tê de ne.' +
-                sewingFootnote +
             '</div>' +
         '</section>';
     },
@@ -1636,12 +1227,6 @@ generalReports.init();
     color: var(--rpt-red);
 }
 
-.tab-badge-all {
-    background: linear-gradient(135deg, #fbbf24, #f59e0b) !important;
-    color: #78350f !important;
-    font-weight: 800 !important;
-}
-
 .rpt-tab-panel {
     display: none;
     background: #fff;
@@ -1655,163 +1240,6 @@ generalReports.init();
 .rpt-tab-panel.active {
     display: block;
 }
-
-/* ================================================================
-   All-Time Note (بانر الخياطة عام)
-   ================================================================ */
-.rpt-alltime-note {
-    display: flex;
-    align-items: flex-start;
-    gap: 12px;
-    background: linear-gradient(135deg, #eef2ff, #e0e7ff);
-    border: 1px solid #c7d2fe;
-    border-right: 4px solid #4f46e5;
-    border-radius: 12px;
-    padding: 14px 18px;
-    margin-bottom: 20px;
-    font-size: 13.5px;
-    color: #3730a3;
-    line-height: 1.7;
-}
-.rpt-alltime-note i {
-    font-size: 20px;
-    color: #4f46e5;
-    flex-shrink: 0;
-    margin-top: 2px;
-}
-.rpt-alltime-note strong {
-    color: #1e1b4b;
-}
-
-.rpt-alltime-tag {
-    display: inline-block;
-    background: linear-gradient(135deg, #fbbf24, #f59e0b);
-    color: #78350f;
-    font-size: 10px;
-    font-weight: 800;
-    padding: 3px 9px;
-    border-radius: 6px;
-    letter-spacing: .04em;
-    margin-right: 8px;
-    vertical-align: middle;
-    text-transform: uppercase;
-    box-shadow: 0 1px 3px rgba(245,158,11,.3);
-}
-
-/* ================================================================
-   Sewing Debt Collection Hero (الربح عند تحصيل الديون)
-   ================================================================ */
-.rpt-debt-hero {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 24px;
-    background: linear-gradient(135deg, #1e40af 0%, #3b82f6 100%);
-    color: #fff;
-    border-radius: 16px;
-    padding: 24px 28px;
-    margin-bottom: 24px;
-    box-shadow: 0 12px 32px rgba(30,64,175,.30);
-    position: relative;
-    overflow: hidden;
-    flex-wrap: wrap;
-}
-.rpt-debt-hero::before {
-    content: '';
-    position: absolute;
-    top: -50%;
-    right: -10%;
-    width: 320px;
-    height: 320px;
-    background: radial-gradient(circle, rgba(255,255,255,.15) 0%, transparent 70%);
-    border-radius: 50%;
-    pointer-events: none;
-}
-.rpt-debt-hero-main {
-    display: flex;
-    align-items: center;
-    gap: 18px;
-    position: relative;
-    z-index: 1;
-    flex: 1;
-    min-width: 320px;
-}
-.rpt-debt-hero-icon {
-    width: 64px;
-    height: 64px;
-    border-radius: 16px;
-    background: rgba(255,255,255,.22);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 30px;
-    flex-shrink: 0;
-    border: 2px solid rgba(255,255,255,.35);
-    color: #fef3c7;
-}
-.rpt-debt-hero-body { flex: 1; }
-.rpt-debt-hero-label {
-    font-size: 13px;
-    font-weight: 700;
-    letter-spacing: .02em;
-    opacity: .95;
-    margin-bottom: 6px;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-}
-.rpt-debt-hero-value {
-    font-size: 40px;
-    font-weight: 900;
-    letter-spacing: -.03em;
-    line-height: 1;
-    margin-bottom: 8px;
-    font-variant-numeric: tabular-nums;
-    text-shadow: 0 2px 8px rgba(0,0,0,.15);
-}
-.rpt-debt-hero-hint {
-    font-size: 12px;
-    opacity: .92;
-    line-height: 1.7;
-    font-weight: 500;
-}
-.rpt-debt-hero-hint strong { color: #fef3c7; font-weight: 800; }
-.rpt-debt-hero-breakdown {
-    display: flex;
-    gap: 12px;
-    position: relative;
-    z-index: 1;
-    flex-wrap: wrap;
-}
-.rpt-debt-bd-item {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 4px;
-    padding: 12px 16px;
-    background: rgba(255,255,255,.15);
-    border: 1px solid rgba(255,255,255,.25);
-    border-radius: 10px;
-    min-width: 110px;
-}
-.rpt-debt-bd-pending {
-    background: rgba(251,191,36,.30);
-    border-color: rgba(251,191,36,.55);
-}
-.rpt-debt-bd-icon { font-size: 18px; line-height: 1; }
-.rpt-debt-bd-label {
-    font-size: 10px;
-    font-weight: 600;
-    opacity: .9;
-    text-transform: uppercase;
-    letter-spacing: .03em;
-}
-.rpt-debt-bd-value {
-    font-size: 14px;
-    font-weight: 900;
-    font-variant-numeric: tabular-nums;
-}
-.rpt-debt-bd-value.rpt-neg { color: #fca5a5; }
 
 /* ================================================================
    Card
@@ -2009,476 +1437,6 @@ generalReports.init();
 }
 
 /* ================================================================
-   CLEAN PRINT DESIGN — Single Table (Kurmancî)
-   ================================================================ */
-.rpt-doc.rpt-doc-clean {
-    background: #fff;
-    color: #1a1a2e;
-    font-family: 'Segoe UI', 'Tahoma', system-ui, sans-serif;
-    padding: 28px 32px;
-    max-width: 210mm;
-    margin: 0 auto;
-    font-size: 11px;
-    line-height: 1.5;
-    direction: ltr;
-}
-
-/* ============ HEAD ============ */
-.rpt-clean-head {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    padding-bottom: 18px;
-    border-bottom: 3px solid #1e3a8a;
-    margin-bottom: 20px;
-    gap: 20px;
-}
-.rpt-clean-brand {
-    display: flex;
-    align-items: center;
-    gap: 14px;
-}
-.rpt-clean-logo {
-    width: 52px;
-    height: 52px;
-    border-radius: 14px;
-    background: linear-gradient(135deg, #1e3a8a 0%, #3b82f6 100%);
-    color: #fff;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 24px;
-    box-shadow: 0 4px 12px rgba(30,58,138,.25);
-}
-.rpt-clean-brand h1 {
-    margin: 0;
-    font-size: 20px;
-    font-weight: 900;
-    color: #1e3a8a;
-    letter-spacing: -.02em;
-}
-.rpt-clean-brand p {
-    margin: 3px 0 0;
-    font-size: 10px;
-    color: #6b7280;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: .06em;
-}
-.rpt-clean-meta {
-    text-align: right;
-    direction: ltr;
-}
-.rpt-clean-meta .meta-period {
-    font-size: 14px;
-    font-weight: 800;
-    color: #1e3a8a;
-    margin-bottom: 3px;
-}
-.rpt-clean-meta .meta-dates {
-    font-size: 10px;
-    color: #6b7280;
-    font-weight: 600;
-}
-.rpt-clean-meta .meta-rate {
-    font-size: 9px;
-    color: #9ca3af;
-    margin-top: 3px;
-    font-weight: 600;
-}
-
-/* ============ HERO ============ */
-.rpt-clean-hero {
-    background: linear-gradient(135deg, #059669 0%, #10b981 100%);
-    color: #fff;
-    padding: 20px 24px;
-    border-radius: 14px;
-    margin-bottom: 22px;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 24px;
-    box-shadow: 0 8px 24px rgba(5,150,105,.25);
-    position: relative;
-    overflow: hidden;
-}
-.rpt-clean-hero::before {
-    content: '';
-    position: absolute;
-    top: -50%;
-    right: -10%;
-    width: 280px;
-    height: 280px;
-    background: radial-gradient(circle, rgba(255,255,255,.12) 0%, transparent 70%);
-    border-radius: 50%;
-    pointer-events: none;
-}
-.rpt-clean-hero.hero-loss {
-    background: linear-gradient(135deg, #991b1b 0%, #dc2626 100%);
-    box-shadow: 0 8px 24px rgba(153,27,27,.25);
-}
-.hero-left {
-    position: relative;
-    z-index: 1;
-}
-.hero-tag {
-    font-size: 9px;
-    font-weight: 700;
-    letter-spacing: .15em;
-    text-transform: uppercase;
-    opacity: .9;
-    margin-bottom: 6px;
-}
-.hero-amount {
-    font-size: 32px;
-    font-weight: 900;
-    letter-spacing: -.03em;
-    line-height: 1;
-    margin-bottom: 6px;
-    font-variant-numeric: tabular-nums;
-}
-.hero-equivalent {
-    font-size: 11px;
-    opacity: .85;
-    font-weight: 600;
-}
-.hero-right {
-    display: flex;
-    gap: 18px;
-    position: relative;
-    z-index: 1;
-}
-.hero-stat {
-    display: flex;
-    flex-direction: column;
-    gap: 3px;
-    padding: 8px 14px;
-    background: rgba(255,255,255,.15);
-    border-radius: 8px;
-    border: 1px solid rgba(255,255,255,.2);
-    min-width: 100px;
-}
-.hero-stat .stat-label {
-    font-size: 8px;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: .06em;
-    opacity: .9;
-}
-.hero-stat .stat-value {
-    font-size: 14px;
-    font-weight: 900;
-    font-variant-numeric: tabular-nums;
-}
-
-/* ============ TABLE SECTION ============ */
-.rpt-clean-table-section {
-    margin-bottom: 20px;
-}
-.table-section-head {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-bottom: 10px;
-}
-.table-section-head h2 {
-    margin: 0;
-    font-size: 13px;
-    font-weight: 800;
-    color: #111827;
-    letter-spacing: -.01em;
-}
-.table-pill {
-    background: #eef2ff;
-    color: #4338ca;
-    padding: 4px 12px;
-    border-radius: 999px;
-    font-size: 9px;
-    font-weight: 700;
-    letter-spacing: .02em;
-}
-
-/* ============ TABLE ============ */
-.table-wrap {
-    border-radius: 12px;
-    overflow: hidden;
-    box-shadow: 0 4px 16px rgba(16,24,40,.08);
-    border: 1px solid #e5e7eb;
-}
-.t-table {
-    width: 100%;
-    border-collapse: collapse;
-    font-size: 10px;
-    direction: ltr;
-}
-.t-table thead {
-    background: linear-gradient(180deg, #1e3a8a 0%, #1e40af 100%);
-    display: table-header-group;
-}
-.t-head-main th {
-    padding: 10px 12px;
-    font-size: 10px;
-    font-weight: 800;
-    color: #fff;
-    text-align: center;
-    letter-spacing: .04em;
-    text-transform: uppercase;
-    border-bottom: 1px solid rgba(255,255,255,.15);
-}
-.t-head-sub th {
-    padding: 8px 10px;
-    font-size: 8.5px;
-    font-weight: 700;
-    color: #fbbf24;
-    text-align: center;
-    letter-spacing: .03em;
-    text-transform: uppercase;
-    background: #1e40af;
-    border-bottom: 1px solid rgba(255,255,255,.1);
-}
-.t-th-name {
-    text-align: left !important;
-    padding-left: 16px !important;
-}
-.t-th-num {
-    text-align: right !important;
-    padding-right: 12px !important;
-}
-.t-th-final {
-    background: #065f46 !important;
-    color: #fbbf24 !important;
-}
-
-/* ============ TABLE BODY ============ */
-.t-row {
-    background: #fff;
-    border-bottom: 1px solid #f3f4f6;
-    page-break-inside: avoid;
-    break-inside: avoid;
-}
-.t-row:nth-child(even) {
-    background: #fafbfc;
-}
-.t-row:hover {
-    background: #f0f9ff;
-}
-.t-cell {
-    padding: 12px 10px;
-    vertical-align: middle;
-    border-bottom: 1px solid #f3f4f6;
-}
-.t-name {
-    padding-left: 16px !important;
-    text-align: left !important;
-}
-.t-proj {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-}
-.t-emoji {
-    font-size: 16px;
-    line-height: 1;
-    filter: drop-shadow(0 1px 2px rgba(0,0,0,.1));
-}
-.t-proj-name {
-    font-size: 11px;
-    font-weight: 800;
-    color: #111827;
-    letter-spacing: -.01em;
-}
-.t-currency-tag {
-    background: #fef3c7;
-    color: #92400e;
-    font-size: 7px;
-    font-weight: 800;
-    padding: 2px 6px;
-    border-radius: 4px;
-    letter-spacing: .05em;
-    margin-left: 4px;
-}
-
-/* Number cells */
-.t-num {
-    text-align: right !important;
-    font-variant-numeric: tabular-nums;
-    direction: ltr;
-    padding-right: 12px !important;
-}
-.t-main {
-    font-size: 11px;
-    font-weight: 700;
-    color: #111827;
-    line-height: 1.2;
-}
-.t-sub {
-    font-size: 8.5px;
-    color: #6b7280;
-    font-weight: 600;
-    margin-top: 2px;
-    padding-top: 2px;
-    border-top: 1px dashed #e5e7eb;
-}
-.t-unit {
-    font-size: 7.5px;
-    font-weight: 500;
-    color: #9ca3af;
-    margin-left: 2px;
-}
-
-/* Colors */
-.t-pos {
-    color: #059669 !important;
-}
-.t-pos .t-main {
-    color: #059669;
-}
-.t-pos .t-sub {
-    color: #10b981;
-}
-
-.t-neg {
-    color: #dc2626 !important;
-}
-.t-neg .t-main {
-    color: #dc2626;
-}
-.t-neg .t-sub {
-    color: #ef4444;
-}
-
-.t-share {
-    color: #7c3aed !important;
-}
-.t-share .t-main {
-    color: #7c3aed;
-}
-.t-share .t-sub {
-    color: #8b5cf6;
-}
-
-.t-final {
-    color: #065f46 !important;
-    font-weight: 900;
-}
-.t-final .t-main {
-    color: #065f46;
-    font-size: 12px;
-}
-.t-final .t-sub {
-    color: #059669;
-}
-
-/* Empty cells */
-.t-empty {
-    color: #d1d5db !important;
-    font-weight: 400;
-    font-size: 14px;
-    text-align: center !important;
-}
-.t-empty-row {
-    text-align: center !important;
-    color: #9ca3af;
-    font-style: italic;
-    font-size: 10px;
-    padding: 16px !important;
-}
-
-/* ============ TABLE FOOTER (TOTAL) ============ */
-.t-total {
-    background: linear-gradient(90deg, #1e3a8a 0%, #1e40af 100%) !important;
-    color: #fff !important;
-    border-top: 3px solid #fbbf24 !important;
-    page-break-inside: avoid;
-    break-inside: avoid;
-}
-.t-total td {
-    color: #fff !important;
-    font-size: 11px !important;
-    padding: 14px 10px !important;
-    border-bottom: none !important;
-}
-.t-total .t-name {
-    padding-left: 16px !important;
-}
-.t-total-name .t-proj-name {
-    color: #fbbf24 !important;
-    font-size: 12px !important;
-}
-.t-total .t-main {
-    color: #fff !important;
-    font-size: 12px !important;
-    font-weight: 900 !important;
-}
-.t-total .t-sub {
-    color: #fbbf24 !important;
-    border-top-color: rgba(251,191,36,.3) !important;
-}
-.t-total .t-pos,
-.t-total .t-pos .t-main {
-    color: #6ee7b7 !important;
-}
-.t-total .t-neg,
-.t-total .t-neg .t-main {
-    color: #fca5a5 !important;
-}
-.t-total .t-share,
-.t-total .t-share .t-main {
-    color: #c4b5fd !important;
-}
-.t-total .t-final,
-.t-total .t-final .t-main {
-    color: #fbbf24 !important;
-    font-size: 13px !important;
-}
-
-/* ============ ALL-TIME BADGE + FOOTNOTE ============ */
-.t-alltime-badge {
-    display: inline-block;
-    background: linear-gradient(135deg, #fbbf24, #f59e0b);
-    color: #78350f;
-    font-size: 7px;
-    font-weight: 900;
-    padding: 2px 6px;
-    border-radius: 4px;
-    letter-spacing: .06em;
-    margin-left: 5px;
-    text-transform: uppercase;
-    box-shadow: 0 1px 2px rgba(245,158,11,.3);
-    vertical-align: middle;
-}
-.t-alltime-footnote {
-    margin-top: 10px;
-    padding: 9px 14px;
-    background: #fef3c7;
-    border-left: 4px solid #f59e0b;
-    border-radius: 6px;
-    font-size: 8.5px;
-    color: #78350f;
-    font-weight: 600;
-    line-height: 1.6;
-    page-break-inside: avoid;
-    break-inside: avoid;
-}
-.t-alltime-footnote strong {
-    color: #92400e;
-    font-weight: 800;
-}
-
-/* ============ FOOTER ============ */
-.rpt-clean-foot {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-top: 20px;
-    padding-top: 12px;
-    border-top: 1px solid #e5e7eb;
-    font-size: 9px;
-    color: #9ca3af;
-    font-weight: 600;
-}
-
-/* ================================================================
    Responsive
    ================================================================ */
 @media (max-width: 1024px) {
@@ -2527,29 +1485,6 @@ generalReports.init();
     }
     .rpt-unified-grid {
         grid-template-columns: 1fr;
-    }
-    .rpt-alltime-note {
-        font-size: 12.5px;
-        padding: 12px 14px;
-    }
-    .rpt-debt-hero {
-        padding: 18px 20px;
-    }
-    .rpt-debt-hero-value {
-        font-size: 30px;
-    }
-    .rpt-debt-hero-icon {
-        width: 52px;
-        height: 52px;
-        font-size: 24px;
-    }
-    .rpt-debt-hero-breakdown {
-        width: 100%;
-    }
-    .rpt-debt-bd-item {
-        flex: 1;
-        min-width: 80px;
-        padding: 10px;
     }
 }
 </style>
