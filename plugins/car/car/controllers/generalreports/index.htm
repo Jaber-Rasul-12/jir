@@ -563,7 +563,7 @@ window.generalReports = {
             '<html dir="ltr" lang="ku">' +
             '<head>' +
                 '<meta charset="UTF-8">' +
-                '<title>Rapora Yekgirtî — ' + now + '</title>' +
+                '<title>Rapora Giştî — ' + now + '</title>' +
                 '<style>' + css + '</style>' +
             '</head>' +
             '<body>' + html + '</body>' +
@@ -718,7 +718,7 @@ window.generalReports = {
                 '<div class="rpt-clean-brand">' +
                     '<div class="rpt-clean-logo">📊</div>' +
                     '<div>' +
-                        '<h1>Rapora Yekgirtî</h1>' +
+                        '<h1>Rapora Giştî</h1>' +
                         '<p>Kompanya Jêr — Hemû Proje</p>' +
                     '</div>' +
                 '</div>' +
@@ -739,7 +739,7 @@ window.generalReports = {
                 '</div>' +
                 '<div class="hero-right">' +
                     '<div class="hero-stat">' +
-                        '<span class="stat-label">Koma Firotin</span>' +
+                        '<span class="stat-label">Para Firotin</span>' +
                         '<span class="stat-value">$' + this.fmt(totalSalesUsd) + '</span>' +
                     '</div>' +
                     '<div class="hero-stat">' +
@@ -761,7 +761,7 @@ window.generalReports = {
         // FOOT
         html +=
             '<footer class="rpt-clean-foot">' +
-                '<div>Kompanya Jêr — Sîstema Rapora Yekgirtî © ' + new Date().getFullYear() + '</div>' +
+                '<div>Kompanya Jêr — Sîstema Rapora Giştî © ' + new Date().getFullYear() + '</div>' +
                 '<div>Çapkirî: ' + now + '</div>' +
             '</footer>';
 
@@ -852,26 +852,26 @@ window.generalReports = {
                     '</tr>' +
                     '<tr class="t-head-sub">' +
                         '<th class="t-th t-th-num">Pereyê Hatî</th>' +
-                        '<th class="t-th t-th-num">Meaş</th>' +
-                        '<th class="t-th t-th-num">Xercên Malzeman</th>' +
-                        '<th class="t-th t-th-num">Xercên Giştî</th>' +
+                        '<th class="t-th t-th-num">Fon</th>' +
+                        '<th class="t-th t-th-num">Mesrefa</th>' +
+                        '<th class="t-th t-th-num">Mesrefa Giştî</th>' +
                         '<th class="t-th t-th-num">Feyda Giştî</th>' +
-                        '<th class="t-th t-th-num">Para Hevpare</th>' +
+                        '<th class="t-th t-th-num">Para Rêvebirina</th>' +
                         '<th class="t-th t-th-num t-th-final">FEYDA DAWÎ</th>' +
                     '</tr>' +
                 '</thead>' +
                 '<tbody>' +
-                    row('Îstgeha Benzînê', '⛽', st, true) +
-                    row('Dûzkirin', '🧵', sw, false) +
-                    row('Çapker', '🖨️', pr, false) +
-                    row('Avakirin', '🏗️', co, false) +
+                    row('Benzînxane', '⛽', st, true) +
+                    row('Terzixane', '🧵', sw, false) +
+                    row('Çapxaneyê', '🖨️', pr, false) +
+                    row('Avahiyan', '🏗️', co, false) +
                 '</tbody>' +
                 '<tfoot>' +
                     '<tr class="t-total">' +
                         '<td class="t-cell t-name t-total-name">' +
                             '<div class="t-proj t-proj-total">' +
                                 '<span class="t-emoji">🏆</span>' +
-                                '<span class="t-proj-name">Koma Giştî</span>' +
+                                '<span class="t-proj-name">Para Giştî</span>' +
                             '</div>' +
                         '</td>' +
                         cell(totalSalesUsd, { color: 't-pos', bold: true }) +
