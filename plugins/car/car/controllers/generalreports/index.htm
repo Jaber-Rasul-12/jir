@@ -281,7 +281,7 @@ window.generalReports = {
             (sw ? '<div class="rpt-unified-item">' +
                 '<div class="lbl">الخياطة (USD) <span style="background:#fbbf24;color:#78350f;font-size:9px;padding:2px 6px;border-radius:4px;margin-right:4px;font-weight:800;">عام</span></div>' +
                 '<div class="val">$' + this.fmt(sw.sales) + '</div>' +
-                '<div class="sub">الفائدة النهائية المتوقعة: $' + this.fmt(sw.finalProfit) + '</div>' +
+                '<div class="sub">الفائدة النهائية بعد تحصيل الديون + بيع المخزون: $' + this.fmt(sw.netProfit) + '</div>' +
                 '</div>' : '') +
             (pr ? '<div class="rpt-unified-item">' +
                 '<div class="lbl">الطباعة (USD)</div>' +
@@ -380,6 +380,7 @@ window.generalReports = {
             return;
         }
         var d = res.data, s = d.summary || {};
+        var fpObj = d.final_profit || {};
 
         // ✅ بانر تقرير عام
         var allTimeNote =
@@ -391,10 +392,6 @@ window.generalReports = {
                 '</div>' +
             '</div>';
 
-        // ============================================================
-        //  استخراج القيم من الـ API
-        // ============================================================
-
         // ⭐ سيناريو (1): الربح عند تحصيل جميع الديون (بدون بيع المخزون)
         var debtCollectionProfit       = s.profit_after_debt_collection || '0.00';
         var debtCollectionAfterManager = s.profit_after_debt_collection_after_manager || '0.00';
@@ -405,10 +402,24 @@ window.generalReports = {
         var totalCosts                 = debtBreakdown.total_costs || '0.00';
         var managerShareDebt           = debtBreakdown.manager_share_25pct || '0.00';
 
-        // ⭐ سيناريو (2): الربح المتوقع (تحصيل الديون + بيع المخزون)
-        var finalProfitBefore          = s.final_expected_profit || s.expected_profit || '0.00';
-        var finalProfitAfter           = s.final_expected_profit_after_manager || s.expected_profit_after_manager || '0.00';
-        var managerShareFinal          = s.manager_share_grand_profit || '0.00';
+        // ⭐ سيناريو (2): الفائدة النهائية = تحصيل الديون + بيع المخزون المتبقي
+        var finalProfitBefore          = fpObj.profit
+                                        || s.final_profit
+                                        || s.final_expected_profit
+                                        || s.expected_profit
+                                        || s.proj_grand_total_profit
+                                        || s.net_profit
+                                        || '0.00';
+        var finalProfitAfter           = fpObj.profit_after_manager
+                                        || s.final_profit_after_manager
+                                        || s.final_expected_profit_after_manager
+                                        || s.expected_profit_after_manager
+                                        || s.grand_profit_after_manager
+                                        || s.net_profit_after_manager
+                                        || '0.00';
+        var managerShareFinal          = fpObj.manager_share_25pct
+                                        || s.manager_share_grand_profit
+                                        || '0.00';
         var expectedCash               = s.proj_expected_cash || '0.00';
 
         // ملخص عام
@@ -419,20 +430,52 @@ window.generalReports = {
         var totalCogs       = s.proj_total_cogs || s.total_costs || '0.00';
 
         // ============================================================
-        //  🟦 بطاقة رئيسية (1): الربح عند تحصيل جميع الديون
+        //  🟦 بطاقة رئيسية (1): الفائدة النهائية (تحصيل الديون + بيع المخزون)
+        // ============================================================
+        var finalProfitCard =
+            '<div class="rpt-debt-hero" style="background:linear-gradient(135deg,#059669 0%,#10b981 100%);">' +
+                '<div class="rpt-debt-hero-main">' +
+                    '<div class="rpt-debt-hero-icon"><i class="icon icon-trophy"></i></div>' +
+                    '<div class="rpt-debt-hero-body">' +
+                        '<div class="rpt-debt-hero-label">' +
+                            '⭐ الفائدة النهائية (بعد تحصيل الديون + بيع المخزون) ' +
+                            '<span class="rpt-alltime-tag">عام</span>' +
+                        '</div>' +
+                        '<div class="rpt-debt-hero-value">$' + finalProfitBefore + '</div>' +
+                        '<div class="rpt-debt-hero-hint">' +
+                            '<strong>لو حصّلت كل الديون + بِعت كل المتبقي</strong>' +
+                            '<br>' +
+                            '<span style="opacity:.9;">' +
+                                'بعد حصة رئيس الورشة (25%): <strong>$' + finalProfitAfter + '</strong>' +
+                                ' — حصة المدير: <strong>$' + managerShareFinal + '</strong>' +
+                            '</span>' +
+                        '</div>' +
+                    '</div>' +
+                '</div>' +
+                '<div class="rpt-debt-hero-breakdown">' +
+                    '<div class="rpt-debt-bd-item">' +
+                        '<span class="rpt-debt-bd-icon">💰</span>' +
+                        '<span class="rpt-debt-bd-label">السيولة المتوقعة</span>' +
+                        '<span class="rpt-debt-bd-value">$' + expectedCash + '</span>' +
+                    '</div>' +
+                '</div>' +
+            '</div>';
+
+        // ============================================================
+        //  🟨 بطاقة ثانوية: الربح عند تحصيل جميع الديون فقط
         // ============================================================
         var debtCollectionCard =
-            '<div class="rpt-debt-hero">' +
+            '<div class="rpt-debt-hero" style="background:linear-gradient(135deg,#1e40af 0%,#3b82f6 100%);">' +
                 '<div class="rpt-debt-hero-main">' +
                     '<div class="rpt-debt-hero-icon"><i class="icon icon-hand-holding-usd"></i></div>' +
                     '<div class="rpt-debt-hero-body">' +
                         '<div class="rpt-debt-hero-label">' +
-                            '💰 الربح عند تحصيل جميع الديون ' +
+                            '💰 الربح عند تحصيل جميع الديون فقط (بدون بيع المخزون) ' +
                             '<span class="rpt-alltime-tag">عام</span>' +
                         '</div>' +
                         '<div class="rpt-debt-hero-value">$' + debtCollectionProfit + '</div>' +
                         '<div class="rpt-debt-hero-hint">' +
-                            '<strong>لو حصّلت كل الديون</strong> — بدون بيع المخزون المتبقي' +
+                            '<strong>لو حصّلت كل الديون فقط</strong> — بدون بيع المخزون المتبقي' +
                             '<br>' +
                             '<span style="opacity:.9;">' +
                                 'بعد حصة رئيس الورشة (25%): <strong>$' + debtCollectionAfterManager + '</strong>' +
@@ -468,7 +511,7 @@ window.generalReports = {
         // ============================================================
         //  KPI Cards
         // ============================================================
-        var html = allTimeNote + debtCollectionCard + '<div class="rpt-kpis">' +
+        var html = allTimeNote + finalProfitCard + debtCollectionCard + '<div class="rpt-kpis">' +
             '<div class="rpt-kpi">' +
                 '<div class="rpt-kpi-top"><span class="rpt-kpi-label">إجمالي المبيعات</span>' +
                     '<span class="rpt-kpi-icon rpt-blue"><i class="icon icon-coins"></i></span></div>' +
@@ -488,7 +531,7 @@ window.generalReports = {
                 '<div class="rpt-kpi-hint">مصاريف عامة</div>' +
             '</div>' +
             '<div class="rpt-kpi" style="background:linear-gradient(135deg,#ecfdf5,#d1fae5);border-right:4px solid #059669;">' +
-                '<div class="rpt-kpi-top"><span class="rpt-kpi-label">⭐ الربح المتوقع (بيع المخزون)</span>' +
+                '<div class="rpt-kpi-top"><span class="rpt-kpi-label">⭐ الفائدة النهائية</span>' +
                     '<span class="rpt-kpi-icon rpt-emerald"><i class="icon icon-trophy"></i></span></div>' +
                 '<div class="rpt-kpi-value" style="color:#047857">$' + finalProfitBefore + '</div>' +
                 '<div class="rpt-kpi-hint">بعد بيع المخزون + تحصيل الديون</div>' +
@@ -496,7 +539,7 @@ window.generalReports = {
         '</div>';
 
         // ============================================================
-        //  جدول تفصيلي: الفرق بين السيناريوهين
+        //  جدول تفصيلي: مقارنة السيناريوهين
         // ============================================================
         html += '<div class="rpt-card">' +
             '<div class="rpt-card-head">' +
@@ -514,7 +557,7 @@ window.generalReports = {
                     '<th>بعد حصة المدير (75%)</th>' +
                 '</tr></thead>' +
                 '<tbody>' +
-                    '<tr style="background:#f0fdf4;">' +
+                    '<tr style="background:#eff6ff;">' +
                         '<td>1</td>' +
                         '<td><strong>💰 تحصيل جميع الديون فقط</strong><br>' +
                             '<span style="font-size:11px;color:#6b7280;">بدون بيع المخزون المتبقي</span></td>' +
@@ -522,9 +565,9 @@ window.generalReports = {
                         '<td class="rpt-pos"><strong>$' + debtCollectionProfit + '</strong></td>' +
                         '<td class="rpt-pos"><strong>$' + debtCollectionAfterManager + '</strong></td>' +
                     '</tr>' +
-                    '<tr style="background:#eff6ff;">' +
+                    '<tr style="background:#f0fdf4;">' +
                         '<td>2</td>' +
-                        '<td><strong>⭐ تحصيل الديون + بيع المخزون</strong><br>' +
+                        '<td><strong>⭐ الفائدة النهائية (تحصيل الديون + بيع المخزون)</strong><br>' +
                             '<span style="font-size:11px;color:#6b7280;">بيع كل المتبقي + تحصيل كل الديون</span></td>' +
                         '<td style="font-size:12px;">(الفواتير + بيع المتبقي) − (التكاليف + تكلفة المتبقي + مصاريف + رواتب)</td>' +
                         '<td class="rpt-pos"><strong>$' + finalProfitBefore + '</strong></td>' +
@@ -536,7 +579,7 @@ window.generalReports = {
         '</div>';
 
         // ============================================================
-        //  جدول تفصيل السيناريو (1) — الأرقام الداخلة في الحساب
+        //  جدول تفصيل السيناريو (1) — الربح عند تحصيل الديون
         // ============================================================
         html += '<div class="rpt-card">' +
             '<div class="rpt-card-head">' +
@@ -700,83 +743,81 @@ window.generalReports = {
         };
     },
 
-    // ✅ الخياطة — تقرير عام + الفائدة النهائية المتوقعة
-// ✅ الخياطة — تقرير عام + الفائدة النهائية بعد تحصيل الديون
-extractSewing: function (res) {
-    if (!res || !res.success) return null;
-    var d = res.data || {}, s = d.summary || {};
-    var fp = d.final_profit || {};   // ⭐ الكائن الجديد من API
+    // ✅ الخياطة — تقرير عام + الفائدة النهائية بعد تحصيل الديون + بيع المخزون
+    extractSewing: function (res) {
+        if (!res || !res.success) return null;
+        var d = res.data || {}, s = d.summary || {};
+        var fp = d.final_profit || {};
 
-    var sales     = this.num(s.total_sales_raw || s.total_sales);
-    var salaries  = this.num(s.total_salaries);
-    var materials = this.num(s.total_purchases);
-    var costs     = this.num(s.total_costs);
-    var expenses  = this.num(s.total_expenses);
+        var sales     = this.num(s.total_sales_raw || s.total_sales);
+        var salaries  = this.num(s.total_salaries);
+        var materials = this.num(s.total_purchases);
+        var costs     = this.num(s.total_costs);
+        var expenses  = this.num(s.total_expenses);
 
-    // ⭐ السيناريو (2): الفائدة بعد تحصيل جميع الديون + بيع كل المخزون
-    // (قبل حصة المدير)
-    var netProfit = this.num(
-        fp.profit_numeric                  // من data.final_profit.profit_numeric
-        || fp.profit                       // من data.final_profit.profit
-        || s.final_profit                  // من data.summary.final_profit
-        || s.final_expected_profit
-        || s.expected_profit
-        || s.proj_grand_total_profit
-        || s.net_profit
-    );
+        // ⭐ الفائدة النهائية (بعد تحصيل الديون + بيع المخزون، قبل حصة المدير)
+        var netProfit = this.num(
+            fp.profit_numeric
+            || fp.profit
+            || s.final_profit
+            || s.final_expected_profit
+            || s.expected_profit
+            || s.proj_grand_total_profit
+            || s.net_profit
+        );
 
-    // ⭐ حصة رئيس الورشة (25%)
-    var managerShare = this.num(
-        fp.manager_share_25pct
-        || s.manager_share_grand_profit
-        || s.manager_share_net_profit
-        || s.manager_share
-    ) || (netProfit * 0.25);
+        // ⭐ حصة رئيس الورشة (25%)
+        var managerShare = this.num(
+            fp.manager_share_25pct
+            || s.manager_share_grand_profit
+            || s.manager_share_net_profit
+            || s.manager_share
+        ) || (netProfit * 0.25);
 
-    // ⭐ الفائدة بعد حصة المدير (75%)
-    var finalProfit = this.num(
-        fp.profit_after_manager_numeric
-        || fp.profit_after_manager
-        || s.final_profit_after_manager
-        || s.final_expected_profit_after_manager
-        || s.grand_profit_after_manager
-        || s.net_profit_after_manager
-    ) || (netProfit - managerShare);
+        // ⭐ الفائدة النهائية بعد حصة المدير (75%)
+        var finalProfit = this.num(
+            fp.profit_after_manager_numeric
+            || fp.profit_after_manager
+            || s.final_profit_after_manager
+            || s.final_expected_profit_after_manager
+            || s.grand_profit_after_manager
+            || s.net_profit_after_manager
+        ) || (netProfit - managerShare);
 
-    // ⭐ السيناريو (1): الفائدة بعد تحصيل الديون فقط (بدون بيع المخزون)
-    var debtCollectionOnly = this.num(
-        s.profit_after_debt_collection
-        || 0
-    );
-    var debtCollectionAfterManager = this.num(
-        s.profit_after_debt_collection_after_manager
-        || 0
-    );
+        // ⭐ سيناريو (1): الفائدة عند تحصيل الديون فقط (بدون بيع المخزون)
+        var debtCollectionOnly = this.num(
+            s.profit_after_debt_collection
+            || 0
+        );
+        var debtCollectionAfterManager = this.num(
+            s.profit_after_debt_collection_after_manager
+            || 0
+        );
 
-    return {
-        sales: sales,
-        salaries: salaries,
-        materials: materials,
-        otherExpenses: costs + expenses,
-        generalTotal: costs + expenses + salaries,
-        netProfit: netProfit,          // = الفائدة بعد تحصيل الديون + بيع المخزون (قبل المدير)
-        finalProfit: finalProfit,      // = بعد حصة المدير (75%)
-        share: managerShare,
-        shareUsd: managerShare,
-        shareLabel: 'Para Rêveber',
-        sharePct: 25,
-        isAllTime: true,
-        debtCollectionOnly: debtCollectionOnly,
-        debtCollectionAfterManager: debtCollectionAfterManager,
-        salesUsd: sales,
-        salariesUsd: salaries,
-        materialsUsd: materials,
-        otherExpensesUsd: costs + expenses,
-        generalTotalUsd: costs + expenses + salaries,
-        netProfitUsd: netProfit,
-        finalProfitUsd: finalProfit
-    };
-},
+        return {
+            sales: sales,
+            salaries: salaries,
+            materials: materials,
+            otherExpenses: costs + expenses,
+            generalTotal: costs + expenses + salaries,
+            netProfit: netProfit,
+            finalProfit: finalProfit,
+            share: managerShare,
+            shareUsd: managerShare,
+            shareLabel: 'Para Rêveber',
+            sharePct: 25,
+            isAllTime: true,
+            debtCollectionOnly: debtCollectionOnly,
+            debtCollectionAfterManager: debtCollectionAfterManager,
+            salesUsd: sales,
+            salariesUsd: salaries,
+            materialsUsd: materials,
+            otherExpensesUsd: costs + expenses,
+            generalTotalUsd: costs + expenses + salaries,
+            netProfitUsd: netProfit,
+            finalProfitUsd: finalProfit
+        };
+    },
 
     extractPrinter: function (res) {
         if (!res || !res.success) return null;
@@ -1053,150 +1094,150 @@ extractSewing: function (res) {
     // ============================================================
     //  Single Unified Table (Kurmancî) — مع شارة "عام" + حاشية
     // ============================================================
-buildUnifiedTable: function (st, sw, pr, co, rate,
-    totalSalesUsd, totalSalariesUsd, totalGeneralUsd, totalMaterialsUsd,
-    totalNetUsd, totalShareUsd, totalFinalUsd) {
+    buildUnifiedTable: function (st, sw, pr, co, rate,
+        totalSalesUsd, totalSalariesUsd, totalGeneralUsd, totalMaterialsUsd,
+        totalNetUsd, totalShareUsd, totalFinalUsd) {
 
-    var self = this;
+        var self = this;
 
-    var cell = function (value, opts) {
-        opts = opts || {};
-        var isSyp    = opts.isSyp;
-        var color    = opts.color || '';
-        var showSign = opts.showSign || false;
-        var isBold   = opts.bold || false;
+        var cell = function (value, opts) {
+            opts = opts || {};
+            var isSyp    = opts.isSyp;
+            var color    = opts.color || '';
+            var showSign = opts.showSign || false;
+            var isBold   = opts.bold || false;
 
-        var abs  = Math.abs(value);
-        var sign = showSign ? (value >= 0 ? '+' : '−') : '';
+            var abs  = Math.abs(value);
+            var sign = showSign ? (value >= 0 ? '+' : '−') : '';
 
-        if (isSyp) {
-            var usd = abs / rate;
+            if (isSyp) {
+                var usd = abs / rate;
+                return '<td class="t-cell t-num ' + (color || '') + '">' +
+                    '<div class="t-main">' + sign + self.fmt(abs) + '<span class="t-unit">ل.س</span></div>' +
+                    '<div class="t-sub">' + sign + '$' + self.fmt(usd) + '</div>' +
+                '</td>';
+            }
+
             return '<td class="t-cell t-num ' + (color || '') + '">' +
-                '<div class="t-main">' + sign + self.fmt(abs) + '<span class="t-unit">ل.س</span></div>' +
-                '<div class="t-sub">' + sign + '$' + self.fmt(usd) + '</div>' +
+                (isBold ? '<strong>' : '') + sign + '$' + self.fmt(abs) + (isBold ? '</strong>' : '') +
             '</td>';
-        }
+        };
 
-        return '<td class="t-cell t-num ' + (color || '') + '">' +
-            (isBold ? '<strong>' : '') + sign + '$' + self.fmt(abs) + (isBold ? '</strong>' : '') +
-        '</td>';
-    };
+        var dash = '<td class="t-cell t-num t-empty">—</td>';
 
-    var dash = '<td class="t-cell t-num t-empty">—</td>';
-
-    var row = function (name, emoji, data, isSyp, isAllTime) {
-        if (!data) {
-            return '<tr class="t-row t-row-empty">' +
-                '<td class="t-cell t-name">' +
-                    '<div class="t-proj"><span class="t-emoji">' + emoji + '</span>' +
-                    '<span class="t-proj-name">' + name + '</span>' +
-                    (isAllTime ? '<span class="t-alltime-badge">عام</span>' : '') +
-                    '</div>' +
-                '</td>' +
-                '<td colspan="6" class="t-cell t-empty-row">Daneyên Tune</td>' +
-            '</tr>';
-        }
-
-        var netColor   = data.netProfit   >= 0 ? 't-pos'   : 't-neg';
-        var finalColor = data.finalProfit >= 0 ? 't-final' : 't-neg';
-
-        return '<tr class="t-row">' +
-            '<td class="t-cell t-name">' +
-                '<div class="t-proj">' +
-                    '<span class="t-emoji">' + emoji + '</span>' +
-                    '<span class="t-proj-name">' + name + '</span>' +
-                    (isSyp ? '<span class="t-currency-tag">SYP</span>' : '') +
-                    (isAllTime ? '<span class="t-alltime-badge">عام</span>' : '') +
-                '</div>' +
-            '</td>' +
-            cell(data.sales,        { isSyp: isSyp, color: 't-pos' }) +
-            cell(data.salaries,     { isSyp: isSyp }) +
-            cell(data.materials,    { isSyp: isSyp }) +
-            cell(data.generalTotal, { isSyp: isSyp }) +
-            cell(data.netProfit,    { isSyp: isSyp, color: netColor }) +
-            (data.share && data.share !== 0
-                ? cell(data.share,  { isSyp: isSyp, color: 't-share' })
-                : dash) +
-            cell(data.finalProfit,  { isSyp: isSyp, color: finalColor, bold: true }) +
-        '</tr>';
-    };
-
-    // ⭐ حاشية الخياطة — توضح أن الفائدة بعد تحصيل جميع الديون + بيع المخزون
-    var sewingFootnote = '';
-    if (sw && sw.netProfit > 0) {
-        sewingFootnote =
-            '<br><strong style="color:#92400e;">FEYDA DAWÎ ya Terzixaneyê (🧵)</strong> = ' +
-            '<strong>Feyda Piştî Berhevkirina Hemû Deynan + Firotina Hemû Stoqan</strong> ' +
-            '(piştî berhevkirina hemû deynan + firotina hemû stoqan − hemû xerc, meaş û para rêvebir 25%).' +
-            '<br>💰 Feyda beriya para rêvebir: <strong>$' + this.fmt(sw.netProfit) + '</strong>' +
-            ' — Para rêvebir (25%): <strong>$' + this.fmt(sw.share) + '</strong>' +
-            ' — Piştî para rêvebir (75%): <strong>$' + this.fmt(sw.finalProfit) + '</strong>';
-    }
-    if (sw && sw.debtCollectionOnly > 0) {
-        sewingFootnote +=
-            '<br>💡 <strong>Alternatîf — Tenê Deyn (bê firotina stoqan):</strong> ' +
-            'Feyda Piştî Berhevkirina Deynan Tenê = <strong>$' + this.fmt(sw.debtCollectionOnly) + '</strong>' +
-            ' (piştî para rêvebir: <strong>$' + this.fmt(sw.debtCollectionAfterManager) + '</strong>).';
-    }
-
-    return '<section class="rpt-clean-table-section">' +
-        '<div class="table-section-head">' +
-            '<h2>📋 Kurteya Giştî — Hemû Proje</h2>' +
-            '<span class="table-pill">Dolar + Lîre</span>' +
-        '</div>' +
-        '<div class="table-wrap">' +
-        '<table class="t-table">' +
-            '<thead>' +
-                '<tr class="t-head-main">' +
-                    '<th class="t-th t-th-name" rowspan="2">Proje</th>' +
-                    '<th class="t-th" colspan="4">Hat û Xerc</th>' +
-                    '<th class="t-th" colspan="3">Qezenc</th>' +
-                '</tr>' +
-                '<tr class="t-head-sub">' +
-                    '<th class="t-th t-th-num">Pereyê Hatî</th>' +
-                    '<th class="t-th t-th-num">Fon</th>' +
-                    '<th class="t-th t-th-num">Mesrefa</th>' +
-                    '<th class="t-th t-th-num">Mesrefa Giştî</th>' +
-                    '<th class="t-th t-th-num">Feyda Giştî</th>' +
-                    '<th class="t-th t-th-num">Para Rêvebirina</th>' +
-                    '<th class="t-th t-th-num t-th-final">FEYDA DAWÎ</th>' +
-                '</tr>' +
-            '</thead>' +
-            '<tbody>' +
-                row('Benzînxane', '⛽', st, true,  false) +
-                row('Terzixane',  '🧵', sw, false, true)  +
-                row('Çapxaneyê',  '🖨️', pr, false, false) +
-                row('Avahiyan',   '🏗️', co, false, false) +
-            '</tbody>' +
-            '<tfoot>' +
-                '<tr class="t-total">' +
-                    '<td class="t-cell t-name t-total-name">' +
-                        '<div class="t-proj t-proj-total">' +
-                            '<span class="t-emoji">🏆</span>' +
-                            '<span class="t-proj-name">Para Giştî</span>' +
+        var row = function (name, emoji, data, isSyp, isAllTime) {
+            if (!data) {
+                return '<tr class="t-row t-row-empty">' +
+                    '<td class="t-cell t-name">' +
+                        '<div class="t-proj"><span class="t-emoji">' + emoji + '</span>' +
+                        '<span class="t-proj-name">' + name + '</span>' +
+                        (isAllTime ? '<span class="t-alltime-badge">عام</span>' : '') +
                         '</div>' +
                     '</td>' +
-                    cell(totalSalesUsd,     { color: 't-pos', bold: true }) +
-                    cell(totalSalariesUsd,  { bold: true }) +
-                    cell(totalMaterialsUsd, { bold: true }) +
-                    cell(totalGeneralUsd,   { bold: true }) +
-                    cell(totalNetUsd,       { color: totalNetUsd >= 0 ? 't-pos' : 't-neg', bold: true }) +
-                    cell(totalShareUsd,     { color: 't-share', bold: true }) +
-                    cell(totalFinalUsd,     { color: totalFinalUsd >= 0 ? 't-final' : 't-neg', bold: true }) +
-                '</tr>' +
-            '</tfoot>' +
-        '</table>' +
-        '</div>' +
+                    '<td colspan="6" class="t-cell t-empty-row">Daneyên Tune</td>' +
+                '</tr>';
+            }
 
-        // ⭐ الحاشية المحدثة
-        '<div class="t-alltime-footnote">' +
-            '<strong>Not (Têbînî):</strong> ' +
-            'Terzixane (🧵) — <strong>Raporê Giştî ye (All-Time)</strong>, ne raporê mehane ye. ' +
-            'Hemû daneyên dîrokê ji destpêkê heta îro tê de ne.' +
-            sewingFootnote +
-        '</div>' +
-    '</section>';
-},
+            var netColor   = data.netProfit   >= 0 ? 't-pos'   : 't-neg';
+            var finalColor = data.finalProfit >= 0 ? 't-final' : 't-neg';
+
+            return '<tr class="t-row">' +
+                '<td class="t-cell t-name">' +
+                    '<div class="t-proj">' +
+                        '<span class="t-emoji">' + emoji + '</span>' +
+                        '<span class="t-proj-name">' + name + '</span>' +
+                        (isSyp ? '<span class="t-currency-tag">SYP</span>' : '') +
+                        (isAllTime ? '<span class="t-alltime-badge">عام</span>' : '') +
+                    '</div>' +
+                '</td>' +
+                cell(data.sales,        { isSyp: isSyp, color: 't-pos' }) +
+                cell(data.salaries,     { isSyp: isSyp }) +
+                cell(data.materials,    { isSyp: isSyp }) +
+                cell(data.generalTotal, { isSyp: isSyp }) +
+                cell(data.netProfit,    { isSyp: isSyp, color: netColor }) +
+                (data.share && data.share !== 0
+                    ? cell(data.share,  { isSyp: isSyp, color: 't-share' })
+                    : dash) +
+                cell(data.finalProfit,  { isSyp: isSyp, color: finalColor, bold: true }) +
+            '</tr>';
+        };
+
+        // ⭐ حاشية الخياطة
+        var sewingFootnote = '';
+        if (sw && sw.netProfit > 0) {
+            sewingFootnote =
+                '<br><strong style="color:#92400e;">FEYDA DAWÎ ya Terzixaneyê (🧵)</strong> = ' +
+                '<strong>Feyda Piştî Berhevkirina Hemû Deynan + Firotina Hemû Stoqan</strong> ' +
+                '(piştî berhevkirina hemû deynan + firotina hemû stoqan − hemû xerc, meaş û para rêvebir 25%).' +
+                '<br>💰 Feyda beriya para rêvebir: <strong>$' + this.fmt(sw.netProfit) + '</strong>' +
+                ' — Para rêvebir (25%): <strong>$' + this.fmt(sw.share) + '</strong>' +
+                ' — Piştî para rêvebir (75%): <strong>$' + this.fmt(sw.finalProfit) + '</strong>';
+        }
+        if (sw && sw.debtCollectionOnly > 0) {
+            sewingFootnote +=
+                '<br>💡 <strong>Alternatîf — Tenê Deyn (bê firotina stoqan):</strong> ' +
+                'Feyda Piştî Berhevkirina Deynan Tenê = <strong>$' + this.fmt(sw.debtCollectionOnly) + '</strong>' +
+                ' (piştî para rêvebir: <strong>$' + this.fmt(sw.debtCollectionAfterManager) + '</strong>).';
+        }
+
+        return '<section class="rpt-clean-table-section">' +
+            '<div class="table-section-head">' +
+                '<h2>📋 Kurteya Giştî — Hemû Proje</h2>' +
+                '<span class="table-pill">Dolar + Lîre</span>' +
+            '</div>' +
+            '<div class="table-wrap">' +
+            '<table class="t-table">' +
+                '<thead>' +
+                    '<tr class="t-head-main">' +
+                        '<th class="t-th t-th-name" rowspan="2">Proje</th>' +
+                        '<th class="t-th" colspan="4">Hat û Xerc</th>' +
+                        '<th class="t-th" colspan="3">Qezenc</th>' +
+                    '</tr>' +
+                    '<tr class="t-head-sub">' +
+                        '<th class="t-th t-th-num">Pereyê Hatî</th>' +
+                        '<th class="t-th t-th-num">Fon</th>' +
+                        '<th class="t-th t-th-num">Mesrefa</th>' +
+                        '<th class="t-th t-th-num">Mesrefa Giştî</th>' +
+                        '<th class="t-th t-th-num">Feyda Giştî</th>' +
+                        '<th class="t-th t-th-num">Para Rêvebirina</th>' +
+                        '<th class="t-th t-th-num t-th-final">FEYDA DAWÎ</th>' +
+                    '</tr>' +
+                '</thead>' +
+                '<tbody>' +
+                    row('Benzînxane', '⛽', st, true,  false) +
+                    row('Terzixane',  '🧵', sw, false, true)  +
+                    row('Çapxaneyê',  '🖨️', pr, false, false) +
+                    row('Avahiyan',   '🏗️', co, false, false) +
+                '</tbody>' +
+                '<tfoot>' +
+                    '<tr class="t-total">' +
+                        '<td class="t-cell t-name t-total-name">' +
+                            '<div class="t-proj t-proj-total">' +
+                                '<span class="t-emoji">🏆</span>' +
+                                '<span class="t-proj-name">Para Giştî</span>' +
+                            '</div>' +
+                        '</td>' +
+                        cell(totalSalesUsd,     { color: 't-pos', bold: true }) +
+                        cell(totalSalariesUsd,  { bold: true }) +
+                        cell(totalMaterialsUsd, { bold: true }) +
+                        cell(totalGeneralUsd,   { bold: true }) +
+                        cell(totalNetUsd,       { color: totalNetUsd >= 0 ? 't-pos' : 't-neg', bold: true }) +
+                        cell(totalShareUsd,     { color: 't-share', bold: true }) +
+                        cell(totalFinalUsd,     { color: totalFinalUsd >= 0 ? 't-final' : 't-neg', bold: true }) +
+                    '</tr>' +
+                '</tfoot>' +
+            '</table>' +
+            '</div>' +
+
+            '<div class="t-alltime-footnote">' +
+                '<strong>Not (Têbînî):</strong> ' +
+                'Terzixane (🧵) — <strong>Raporê Giştî ye (All-Time)</strong>, ne raporê mehane ye. ' +
+                'Hemû daneyên dîrokê ji destpêkê heta îro tê de ne.' +
+                sewingFootnote +
+            '</div>' +
+        '</section>';
+    },
+
     periodLabelKurmancî: function (period) {
         var t = period.type || 'monthly';
         var labels = { daily: 'Raporê Rojane', monthly: 'Raporê Mehane', yearly: 'Raporê Salane', custom: 'Dema Taybet' };
