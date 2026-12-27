@@ -304,7 +304,7 @@ window.generalReports = {
     renderTabs: function (data) {
         var tabs = [
             { key: 'station',       label: 'محطة الوقود', icon: 'icon-gas-pump',  allTime: false },
-            { key: 'sewing',        label: 'الخياطة',    icon: 'icon-cut',       allTime: true  }, // ✅ عام
+            { key: 'sewing',        label: 'الخياطة',    icon: 'icon-cut',       allTime: true  },
             { key: 'printer',       label: 'الطباعة',    icon: 'icon-print',     allTime: false },
             { key: 'constructions', label: 'الإنشاءات',  icon: 'icon-building',  allTime: false }
         ];
@@ -370,7 +370,7 @@ window.generalReports = {
     },
 
     // ============================================================
-    //  الخياطة — عربي (تقرير عام + الفائدة النهائية المتوقعة)
+    //  الخياطة — عربي (تقرير عام + الربح عند تحصيل الديون + الربح المتوقع)
     // ============================================================
     renderSewingTab: function (res) {
         var el = $('#tab-sewing');
@@ -387,51 +387,208 @@ window.generalReports = {
                 '<i class="icon icon-info-circle"></i>' +
                 '<div>' +
                     '<strong>تقرير عام (All-Time)</strong> — يشمل كامل بيانات ورشة الخياطة من البداية حتى اليوم، ' +
-                    'ولا يتأثر بفلتر التاريخ (يومي / شهري / سنوي / مخصص). ' +
-                    'الفائدة المعروضة هي <strong>الفائدة النهائية المتوقعة</strong> بعد بيع كل المخزون وتحصيل جميع الديون ' +
-                    'وخصم جميع المصاريف والرواتب وحصة رئيس الورشة.' +
+                    'ولا يتأثر بفلتر التاريخ (يومي / شهري / سنوي / مخصص).' +
                 '</div>' +
             '</div>';
 
-        // ✅ الفائدة النهائية المتوقعة (بعد حصة رئيس الورشة)
-        var finalProfit = s.final_expected_profit_after_manager
-            || s.net_profit_after_manager
-            || s.net_after_manager
-            || s.net_profit
-            || '0.00';
+        // ============================================================
+        //  استخراج القيم من الـ API
+        // ============================================================
 
-        var managerShare = s.manager_share_grand_profit
-            || s.manager_share_net_profit
-            || s.manager_share
-            || '0.00';
+        // ⭐ سيناريو (1): الربح عند تحصيل جميع الديون (بدون بيع المخزون)
+        var debtCollectionProfit       = s.profit_after_debt_collection || '0.00';
+        var debtCollectionAfterManager = s.profit_after_debt_collection_after_manager || '0.00';
+        var debtBreakdown              = s.profit_after_debt_collection_breakdown || {};
+        var totalDebtToCollect         = debtBreakdown.total_debt_to_collect || s.total_outstanding_debt || '0.00';
+        var totalPaidAlready           = debtBreakdown.total_paid_already || s.total_paids || '0.00';
+        var totalInvoiced              = debtBreakdown.total_invoiced || s.proj_total_invoiced || '0.00';
+        var totalCosts                 = debtBreakdown.total_costs || '0.00';
+        var managerShareDebt           = debtBreakdown.manager_share_25pct || '0.00';
 
-        var html = allTimeNote + '<div class="rpt-kpis">' +
+        // ⭐ سيناريو (2): الربح المتوقع (تحصيل الديون + بيع المخزون)
+        var finalProfitBefore          = s.final_expected_profit || s.expected_profit || '0.00';
+        var finalProfitAfter           = s.final_expected_profit_after_manager || s.expected_profit_after_manager || '0.00';
+        var managerShareFinal          = s.manager_share_grand_profit || '0.00';
+        var expectedCash               = s.proj_expected_cash || '0.00';
+
+        // ملخص عام
+        var totalSales      = s.total_sales || '0.00';
+        var totalSalaries   = s.total_salaries || '0.00';
+        var totalPurchases  = s.total_purchases || '0.00';
+        var totalExpenses   = s.total_expenses || '0.00';
+        var totalCogs       = s.proj_total_cogs || s.total_costs || '0.00';
+
+        // ============================================================
+        //  🟦 بطاقة رئيسية (1): الربح عند تحصيل جميع الديون
+        // ============================================================
+        var debtCollectionCard =
+            '<div class="rpt-debt-hero">' +
+                '<div class="rpt-debt-hero-main">' +
+                    '<div class="rpt-debt-hero-icon"><i class="icon icon-hand-holding-usd"></i></div>' +
+                    '<div class="rpt-debt-hero-body">' +
+                        '<div class="rpt-debt-hero-label">' +
+                            '💰 الربح عند تحصيل جميع الديون ' +
+                            '<span class="rpt-alltime-tag">عام</span>' +
+                        '</div>' +
+                        '<div class="rpt-debt-hero-value">$' + debtCollectionProfit + '</div>' +
+                        '<div class="rpt-debt-hero-hint">' +
+                            '<strong>لو حصّلت كل الديون</strong> — بدون بيع المخزون المتبقي' +
+                            '<br>' +
+                            '<span style="opacity:.9;">' +
+                                'بعد حصة رئيس الورشة (25%): <strong>$' + debtCollectionAfterManager + '</strong>' +
+                                ' — حصة المدير: <strong>$' + managerShareDebt + '</strong>' +
+                            '</span>' +
+                        '</div>' +
+                    '</div>' +
+                '</div>' +
+                '<div class="rpt-debt-hero-breakdown">' +
+                    '<div class="rpt-debt-bd-item">' +
+                        '<span class="rpt-debt-bd-icon">📄</span>' +
+                        '<span class="rpt-debt-bd-label">إجمالي الفواتير</span>' +
+                        '<span class="rpt-debt-bd-value">$' + totalInvoiced + '</span>' +
+                    '</div>' +
+                    '<div class="rpt-debt-bd-item">' +
+                        '<span class="rpt-debt-bd-icon">🏭</span>' +
+                        '<span class="rpt-debt-bd-label">إجمالي التكاليف</span>' +
+                        '<span class="rpt-debt-bd-value rpt-neg">$' + totalCosts + '</span>' +
+                    '</div>' +
+                    '<div class="rpt-debt-bd-item">' +
+                        '<span class="rpt-debt-bd-icon">✅</span>' +
+                        '<span class="rpt-debt-bd-label">تم تحصيله</span>' +
+                        '<span class="rpt-debt-bd-value">$' + totalPaidAlready + '</span>' +
+                    '</div>' +
+                    '<div class="rpt-debt-bd-item rpt-debt-bd-pending">' +
+                        '<span class="rpt-debt-bd-icon">⏳</span>' +
+                        '<span class="rpt-debt-bd-label">الديون المتبقية</span>' +
+                        '<span class="rpt-debt-bd-value">$' + totalDebtToCollect + '</span>' +
+                    '</div>' +
+                '</div>' +
+            '</div>';
+
+        // ============================================================
+        //  KPI Cards
+        // ============================================================
+        var html = allTimeNote + debtCollectionCard + '<div class="rpt-kpis">' +
             '<div class="rpt-kpi">' +
                 '<div class="rpt-kpi-top"><span class="rpt-kpi-label">إجمالي المبيعات</span>' +
                     '<span class="rpt-kpi-icon rpt-blue"><i class="icon icon-coins"></i></span></div>' +
-                '<div class="rpt-kpi-value">$' + (s.total_sales || '0.00') + '</div>' +
+                '<div class="rpt-kpi-value">$' + totalSales + '</div>' +
                 '<div class="rpt-kpi-hint">USD — كل الفترات</div>' +
             '</div>' +
             '<div class="rpt-kpi">' +
                 '<div class="rpt-kpi-top"><span class="rpt-kpi-label">الرواتب الكلية</span>' +
                     '<span class="rpt-kpi-icon rpt-indigo"><i class="icon icon-users"></i></span></div>' +
-                '<div class="rpt-kpi-value">$' + (s.total_salaries || '0.00') + '</div>' +
+                '<div class="rpt-kpi-value">$' + totalSalaries + '</div>' +
                 '<div class="rpt-kpi-hint">USD — كل الفترات</div>' +
             '</div>' +
             '<div class="rpt-kpi">' +
-                '<div class="rpt-kpi-top"><span class="rpt-kpi-label">حصة رئيس الورشة</span>' +
-                    '<span class="rpt-kpi-icon rpt-violet"><i class="icon icon-percent"></i></span></div>' +
-                '<div class="rpt-kpi-value">$' + managerShare + '</div>' +
-                '<div class="rpt-kpi-hint">25%</div>' +
+                '<div class="rpt-kpi-top"><span class="rpt-kpi-label">إجمالي المصاريف</span>' +
+                    '<span class="rpt-kpi-icon rpt-orange"><i class="icon icon-receipt"></i></span></div>' +
+                '<div class="rpt-kpi-value">$' + totalExpenses + '</div>' +
+                '<div class="rpt-kpi-hint">مصاريف عامة</div>' +
             '</div>' +
             '<div class="rpt-kpi" style="background:linear-gradient(135deg,#ecfdf5,#d1fae5);border-right:4px solid #059669;">' +
-                '<div class="rpt-kpi-top"><span class="rpt-kpi-label">الفائدة النهائية المتوقعة</span>' +
+                '<div class="rpt-kpi-top"><span class="rpt-kpi-label">⭐ الربح المتوقع (بيع المخزون)</span>' +
                     '<span class="rpt-kpi-icon rpt-emerald"><i class="icon icon-trophy"></i></span></div>' +
-                '<div class="rpt-kpi-value" style="color:#047857">$' + finalProfit + '</div>' +
-                '<div class="rpt-kpi-hint">USD — عام</div>' +
+                '<div class="rpt-kpi-value" style="color:#047857">$' + finalProfitBefore + '</div>' +
+                '<div class="rpt-kpi-hint">بعد بيع المخزون + تحصيل الديون</div>' +
             '</div>' +
         '</div>';
 
+        // ============================================================
+        //  جدول تفصيلي: الفرق بين السيناريوهين
+        // ============================================================
+        html += '<div class="rpt-card">' +
+            '<div class="rpt-card-head">' +
+                '<h3><i class="icon icon-calculator"></i> مقارنة السيناريوهين ' +
+                    '<span class="rpt-alltime-tag">عام</span></h3>' +
+                '<span class="rpt-pill">تفصيل الحساب</span>' +
+            '</div>' +
+            '<div class="rpt-table-wrap">' +
+            '<table class="rpt-table">' +
+                '<thead><tr>' +
+                    '<th>#</th>' +
+                    '<th>السيناريو</th>' +
+                    '<th>المعادلة</th>' +
+                    '<th>قبل حصة المدير</th>' +
+                    '<th>بعد حصة المدير (75%)</th>' +
+                '</tr></thead>' +
+                '<tbody>' +
+                    '<tr style="background:#f0fdf4;">' +
+                        '<td>1</td>' +
+                        '<td><strong>💰 تحصيل جميع الديون فقط</strong><br>' +
+                            '<span style="font-size:11px;color:#6b7280;">بدون بيع المخزون المتبقي</span></td>' +
+                        '<td style="font-size:12px;">الفواتير − التكاليف − مصاريف − رواتب</td>' +
+                        '<td class="rpt-pos"><strong>$' + debtCollectionProfit + '</strong></td>' +
+                        '<td class="rpt-pos"><strong>$' + debtCollectionAfterManager + '</strong></td>' +
+                    '</tr>' +
+                    '<tr style="background:#eff6ff;">' +
+                        '<td>2</td>' +
+                        '<td><strong>⭐ تحصيل الديون + بيع المخزون</strong><br>' +
+                            '<span style="font-size:11px;color:#6b7280;">بيع كل المتبقي + تحصيل كل الديون</span></td>' +
+                        '<td style="font-size:12px;">(الفواتير + بيع المتبقي) − (التكاليف + تكلفة المتبقي + مصاريف + رواتب)</td>' +
+                        '<td class="rpt-pos"><strong>$' + finalProfitBefore + '</strong></td>' +
+                        '<td class="rpt-pos"><strong>$' + finalProfitAfter + '</strong></td>' +
+                    '</tr>' +
+                '</tbody>' +
+            '</table>' +
+            '</div>' +
+        '</div>';
+
+        // ============================================================
+        //  جدول تفصيل السيناريو (1) — الأرقام الداخلة في الحساب
+        // ============================================================
+        html += '<div class="rpt-card">' +
+            '<div class="rpt-card-head">' +
+                '<h3><i class="icon icon-list-ul"></i> تفصيل حساب الربح عند تحصيل الديون</h3>' +
+                '<span class="rpt-pill">السيناريو (1)</span>' +
+            '</div>' +
+            '<div class="rpt-table-wrap">' +
+            '<table class="rpt-table">' +
+                '<thead><tr><th>#</th><th>البند</th><th>القيمة</th><th>الوصف</th></tr></thead>' +
+                '<tbody>' +
+                    '<tr><td>1</td><td>📄 إجمالي الفواتير</td>' +
+                        '<td class="rpt-pos"><strong>$' + totalInvoiced + '</strong></td>' +
+                        '<td>كل الطلبات (سعر البيع)</td></tr>' +
+                    '<tr><td>2</td><td>🏭 تكلفة البضاعة المباعة (COGS)</td>' +
+                        '<td class="rpt-neg">$' + (debtBreakdown.total_cogs || totalCogs) + '</td>' +
+                        '<td>تكلفة ما تم بيعه</td></tr>' +
+                    '<tr><td>3</td><td>🧾 المصاريف العامة</td>' +
+                        '<td class="rpt-neg">$' + (debtBreakdown.total_expenses || totalExpenses) + '</td>' +
+                        '<td>مصاريف الورشة</td></tr>' +
+                    '<tr><td>4</td><td>👥 الرواتب</td>' +
+                        '<td class="rpt-neg">$' + (debtBreakdown.total_salaries || totalSalaries) + '</td>' +
+                        '<td>كل الرواتب</td></tr>' +
+                    '<tr style="background:#fef3c7;">' +
+                        '<td>5</td><td><strong>📊 إجمالي التكاليف</strong></td>' +
+                        '<td class="rpt-neg"><strong>$' + totalCosts + '</strong></td>' +
+                        '<td>COGS + مصاريف + رواتب</td></tr>' +
+                    '<tr style="background:linear-gradient(90deg,#10b981,#059669);color:#fff;">' +
+                        '<td>6</td><td><strong>💰 الربح عند تحصيل الديون</strong></td>' +
+                        '<td><strong>$' + debtCollectionProfit + '</strong></td>' +
+                        '<td>الفواتير − التكاليف</td></tr>' +
+                    '<tr style="background:#fef3c7;">' +
+                        '<td>7</td><td>👔 حصة رئيس الورشة (25%)</td>' +
+                        '<td>$' + managerShareDebt + '</td>' +
+                        '<td>تُخصم من الربح</td></tr>' +
+                    '<tr style="background:#dcfce7;">' +
+                        '<td>8</td><td><strong>🏭 الربح بعد حصة المدير</strong></td>' +
+                        '<td><strong>$' + debtCollectionAfterManager + '</strong></td>' +
+                        '<td>الباقي للورشة (75%)</td></tr>' +
+                    '<tr><td>9</td><td>✅ تم تحصيله فعلياً</td>' +
+                        '<td>$' + totalPaidAlready + '</td>' +
+                        '<td>ما استُلم حتى الآن</td></tr>' +
+                    '<tr><td>10</td><td>⏳ الديون المتبقية</td>' +
+                        '<td class="rpt-neg"><strong>$' + totalDebtToCollect + '</strong></td>' +
+                        '<td>ما يجب تحصيله</td></tr>' +
+                '</tbody>' +
+            '</table>' +
+            '</div>' +
+        '</div>';
+
+        // ============================================================
+        //  الطلبات
+        // ============================================================
         if (d.orders && d.orders.length > 0) {
             html += '<div class="rpt-card">' +
                 '<div class="rpt-card-head">' +
@@ -553,17 +710,14 @@ window.generalReports = {
         var costs     = this.num(s.total_costs);
         var expenses  = this.num(s.total_expenses);
 
-        // ✅ الفائدة النهائية المتوقعة (قبل حصة رئيس الورشة = projGrandTotalProfit)
         var netProfit = this.num(s.final_expected_profit || s.net_profit);
 
-        // ✅ حصة رئيس الورشة (25%)
         var managerShare = this.num(
             s.manager_share_grand_profit
             || s.manager_share_net_profit
             || s.manager_share
         ) || (netProfit * 0.25);
 
-        // ✅ الفائدة النهائية المتوقعة (بعد حصة رئيس الورشة)
         var finalProfit = this.num(
             s.final_expected_profit_after_manager
             || s.net_profit_after_manager
@@ -582,7 +736,7 @@ window.generalReports = {
             shareUsd: managerShare,
             shareLabel: 'Para Rêveber',
             sharePct: 25,
-            isAllTime: true,                 // ✅ تقرير عام (All-Time)
+            isAllTime: true,
             salesUsd: sales,
             salariesUsd: salaries,
             materialsUsd: materials,
@@ -899,7 +1053,6 @@ window.generalReports = {
 
         var dash = '<td class="t-cell t-num t-empty">—</td>';
 
-        // ✅ row يدعم شارة "عام" (isAllTime)
         var row = function (name, emoji, data, isSyp, isAllTime) {
             if (!data) {
                 return '<tr class="t-row t-row-empty">' +
@@ -962,7 +1115,7 @@ window.generalReports = {
                 '</thead>' +
                 '<tbody>' +
                     row('Benzînxane', '⛽', st, true,  false) +
-                    row('Terzixane',  '🧵', sw, false, true)  + // ✅ عام
+                    row('Terzixane',  '🧵', sw, false, true)  +
                     row('Çapxaneyê',  '🖨️', pr, false, false) +
                     row('Avahiyan',   '🏗️', co, false, false) +
                 '</tbody>' +
@@ -986,7 +1139,6 @@ window.generalReports = {
             '</table>' +
             '</div>' +
 
-            // ✅ حاشية توضح أن الخياطة تقرير عام وليست شهري
             '<div class="t-alltime-footnote">' +
                 '<strong>Not (Têbînî):</strong> ' +
                 'Terzixane (🧵) — <strong>Raporê Giştî ye (All-Time)</strong>, ne raporê mehane ye. ' +
@@ -1395,7 +1547,6 @@ generalReports.init();
     color: var(--rpt-red);
 }
 
-/* ✅ شارة "عام" الذهبية */
 .tab-badge-all {
     background: linear-gradient(135deg, #fbbf24, #f59e0b) !important;
     color: #78350f !important;
@@ -1457,6 +1608,121 @@ generalReports.init();
     text-transform: uppercase;
     box-shadow: 0 1px 3px rgba(245,158,11,.3);
 }
+
+/* ================================================================
+   Sewing Debt Collection Hero (الربح عند تحصيل الديون)
+   ================================================================ */
+.rpt-debt-hero {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 24px;
+    background: linear-gradient(135deg, #1e40af 0%, #3b82f6 100%);
+    color: #fff;
+    border-radius: 16px;
+    padding: 24px 28px;
+    margin-bottom: 24px;
+    box-shadow: 0 12px 32px rgba(30,64,175,.30);
+    position: relative;
+    overflow: hidden;
+    flex-wrap: wrap;
+}
+.rpt-debt-hero::before {
+    content: '';
+    position: absolute;
+    top: -50%;
+    right: -10%;
+    width: 320px;
+    height: 320px;
+    background: radial-gradient(circle, rgba(255,255,255,.15) 0%, transparent 70%);
+    border-radius: 50%;
+    pointer-events: none;
+}
+.rpt-debt-hero-main {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    position: relative;
+    z-index: 1;
+    flex: 1;
+    min-width: 320px;
+}
+.rpt-debt-hero-icon {
+    width: 64px;
+    height: 64px;
+    border-radius: 16px;
+    background: rgba(255,255,255,.22);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 30px;
+    flex-shrink: 0;
+    border: 2px solid rgba(255,255,255,.35);
+    color: #fef3c7;
+}
+.rpt-debt-hero-body { flex: 1; }
+.rpt-debt-hero-label {
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: .02em;
+    opacity: .95;
+    margin-bottom: 6px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+.rpt-debt-hero-value {
+    font-size: 40px;
+    font-weight: 900;
+    letter-spacing: -.03em;
+    line-height: 1;
+    margin-bottom: 8px;
+    font-variant-numeric: tabular-nums;
+    text-shadow: 0 2px 8px rgba(0,0,0,.15);
+}
+.rpt-debt-hero-hint {
+    font-size: 12px;
+    opacity: .92;
+    line-height: 1.7;
+    font-weight: 500;
+}
+.rpt-debt-hero-hint strong { color: #fef3c7; font-weight: 800; }
+.rpt-debt-hero-breakdown {
+    display: flex;
+    gap: 12px;
+    position: relative;
+    z-index: 1;
+    flex-wrap: wrap;
+}
+.rpt-debt-bd-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    padding: 12px 16px;
+    background: rgba(255,255,255,.15);
+    border: 1px solid rgba(255,255,255,.25);
+    border-radius: 10px;
+    min-width: 110px;
+}
+.rpt-debt-bd-pending {
+    background: rgba(251,191,36,.30);
+    border-color: rgba(251,191,36,.55);
+}
+.rpt-debt-bd-icon { font-size: 18px; line-height: 1; }
+.rpt-debt-bd-label {
+    font-size: 10px;
+    font-weight: 600;
+    opacity: .9;
+    text-transform: uppercase;
+    letter-spacing: .03em;
+}
+.rpt-debt-bd-value {
+    font-size: 14px;
+    font-weight: 900;
+    font-variant-numeric: tabular-nums;
+}
+.rpt-debt-bd-value.rpt-neg { color: #fca5a5; }
 
 /* ================================================================
    Card
@@ -2176,6 +2442,25 @@ generalReports.init();
     .rpt-alltime-note {
         font-size: 12.5px;
         padding: 12px 14px;
+    }
+    .rpt-debt-hero {
+        padding: 18px 20px;
+    }
+    .rpt-debt-hero-value {
+        font-size: 30px;
+    }
+    .rpt-debt-hero-icon {
+        width: 52px;
+        height: 52px;
+        font-size: 24px;
+    }
+    .rpt-debt-hero-breakdown {
+        width: 100%;
+    }
+    .rpt-debt-bd-item {
+        flex: 1;
+        min-width: 80px;
+        padding: 10px;
     }
 }
 </style>
