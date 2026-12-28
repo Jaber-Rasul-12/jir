@@ -30,6 +30,7 @@ return [
                    'message_unique' => 'الاسم يجب ان يكون فريد.',
          'error_status_save' => 'لا يمكن الحفظ بسبب وجود قسم اخر مفعل',
         'budgets' => 'الميزانيات',
+        'general-reports'=>'التقرير الموحد ',
 
 
     ],

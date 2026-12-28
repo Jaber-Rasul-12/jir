@@ -30,6 +30,7 @@ return [
         'message_unique' => 'The name must be unique.',
         'error_status_save' => 'The name must be unique.',
         'budgets' => 'Budgets',
+        'general-reports'=>'General reports',
     ],
     'model' => [
         'invoice' => [

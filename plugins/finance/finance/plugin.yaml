@@ -29,6 +29,9 @@ permissions:
     budgets:
         tab: 'finance.finance::lang.plugin.finance'
         label: 'finance.finance::lang.plugin.budgets'
+    general-reports: 
+        tab: 'finance.finance::lang.plugin.finance'
+        label: 'finance.finance::lang.plugin.general-reports'
 navigation:
     finance_menu:
         label: 'finance.finance::lang.plugin.finance_menu'
@@ -73,3 +76,9 @@ navigation:
                 icon: icon-file-invoice
                 permissions:
                     - invoices
+
+            general-reports:
+                url: finance/finance/general-reports
+                icon: icon-money
+                permissions:
+                    - general-reports

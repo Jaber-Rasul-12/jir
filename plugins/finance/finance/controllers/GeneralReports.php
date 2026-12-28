@@ -1,4 +1,4 @@
-<?php namespace Car\Car\Controllers;
+<?php namespace Finance\Finance\Controllers;
 
 use Backend\Classes\Controller;
 use BackendMenu;
@@ -15,6 +15,10 @@ class GeneralReports extends Controller
      * API Key الموحد (للمشاريع الخارجية فقط)
      */
     protected $apiKey = 'jaber_jindar_12122121';
+
+        public $requiredPermissions = [
+        'general-reports' 
+    ];
 
     /**
      * المشاريع — بعضها API وبعضها داخلي
@@ -70,8 +74,7 @@ class GeneralReports extends Controller
     public function __construct()
     {
         parent::__construct();
-        BackendMenu::setContext('Car.Car', 'reports', 'general-reports');
-        $this->addCss('/plugins/car/car/assets/css/general-reports.css');
+        BackendMenu::setContext('Finance.Finance', 'finance_menu', 'general-reports');
     }
 
     public function index()
