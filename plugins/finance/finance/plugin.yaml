@@ -78,6 +78,7 @@ navigation:
                     - invoices
 
             general-reports:
+                label: 'finance.finance::lang.plugin.general-reports'
                 url: finance/finance/general-reports
                 icon: icon-money
                 permissions:
