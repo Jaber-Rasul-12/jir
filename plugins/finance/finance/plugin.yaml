@@ -79,7 +79,7 @@ navigation:
 
             general-reports:
                 label: 'finance.finance::lang.plugin.general-reports'
-                url: finance/finance/general-reports
+                url: finance/finance/generalreports
                 icon: icon-money
                 permissions:
                     - general-reports
