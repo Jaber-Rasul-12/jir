@@ -6,7 +6,7 @@
             <div class="rpt-header-icon"><i class="icon icon-chart-pie"></i></div>
             <div>
                 <h1>التقارير الموحّدة</h1>
-                <p>عرض موحّد لجميع المشاريع — محطة الوقود، الطباعة، الإنشاءات</p>
+                <p>عرض موحّد لجميع المشاريع — محطة الوقود، الطباعة، الإنشاءات، شركة Jir</p>
             </div>
         </div>
         <div class="rpt-header-actions">
@@ -85,25 +85,8 @@
     <div class="rpt-tab-panel active" id="tab-station"></div>
     <div class="rpt-tab-panel" id="tab-printer"></div>
     <div class="rpt-tab-panel" id="tab-constructions"></div>
+    <div class="rpt-tab-panel" id="tab-jir"></div>
 
-</div>
-
-<!-- Print modal -->
-<div class="rpt-print-modal" id="printModal">
-    <div class="rpt-print-box">
-        <div class="rpt-print-bar">
-            <h3><i class="icon icon-file-invoice"></i> معاينة التقرير الموحّد</h3>
-            <div class="rpt-print-btns">
-                <button class="rpt-btn rpt-btn-primary" onclick="window.print()">
-                    <i class="icon icon-print"></i> طباعة
-                </button>
-                <button class="rpt-btn rpt-btn-ghost" onclick="generalReports.closePrint()">
-                    <i class="icon icon-times"></i> إغلاق
-                </button>
-            </div>
-        </div>
-        <div class="rpt-print-body" id="printBody"></div>
-    </div>
 </div>
 
 <script>
@@ -145,7 +128,7 @@ window.generalReports = {
         var self = this;
         $('#unifiedPanel').html('<div class="rpt-loading"><div class="spinner"></div><div>جاري اختبار الاتصال بكل مشروع...</div></div>');
         $('#tabsBar').html('');
-        $('#tab-station, #tab-printer, #tab-constructions').html('').removeClass('active');
+        $('#tab-station, #tab-printer, #tab-constructions, #tab-jir').html('').removeClass('active');
 
         $.request('onTestConnections', {
             success: function (response) {
@@ -164,7 +147,7 @@ window.generalReports = {
                               'background:rgba(239,68,68,.25);border-color:rgba(239,68,68,.6)') + '">' +
                         '<div class="lbl">' + (ok ? '✅' : '❌') + ' ' + r.name + '</div>' +
                         '<div class="val" style="font-size:16px">' + (ok ? 'OK' : 'فشل') + '</div>' +
-                        '<div class="sub">HTTP ' + (r.http_code || '—') + ' • ' + r.response_time_ms + 'ms</div>' +
+                        '<div class="sub">' + (r.http_code ? 'HTTP ' + r.http_code + ' • ' : '') + r.response_time_ms + 'ms</div>' +
                         '<div class="sub" style="margin-top:6px;font-size:10px;word-break:break-word;opacity:.9">' + self.esc(r.message) + '</div>' +
                         '</div>';
                 });
@@ -225,6 +208,7 @@ window.generalReports = {
         this.renderStationTab(data.station, data.rate);
         this.renderPrinterTab(data.printer);
         this.renderConstructionsTab(data.constructions);
+        this.renderJirTab(data.jir);
         this.switchTab(this.activeTab || 'station');
 
         if (data.errors && data.errors.length > 0) {
@@ -238,18 +222,20 @@ window.generalReports = {
     },
 
     // ============================================================
-    //  الملخص الموحد — عربي
+    //  الملخص الموحد
     // ============================================================
     renderUnifiedSummary: function (data) {
         var rate = parseFloat(data.rate) || 15000;
-        var st = this.extractStation(data.station, rate);
-        var pr = this.extractPrinter(data.printer);
-        var co = this.extractConstructions(data.constructions);
+        var st  = this.extractStation(data.station, rate);
+        var pr  = this.extractPrinter(data.printer);
+        var co  = this.extractConstructions(data.constructions);
+        var jir = this.extractJir(data.jir);
 
         var totalFinalUsd = 0, totalSalesUsd = 0;
-        if (st) { totalFinalUsd += st.finalProfitUsd; totalSalesUsd += st.salesUsd; }
-        if (pr) { totalFinalUsd += pr.finalProfit; totalSalesUsd += pr.sales; }
-        if (co) { totalFinalUsd += co.finalProfit; totalSalesUsd += co.sales; }
+        if (st)  { totalFinalUsd += st.finalProfitUsd;  totalSalesUsd += st.salesUsd; }
+        if (pr)  { totalFinalUsd += pr.finalProfit;     totalSalesUsd += pr.sales; }
+        if (co)  { totalFinalUsd += co.finalProfit;     totalSalesUsd += co.sales; }
+        if (jir) { totalFinalUsd += jir.finalProfit;    totalSalesUsd += jir.sales; }
 
         var totalFinalSyp = totalFinalUsd * rate;
         var totalSalesSyp = totalSalesUsd * rate;
@@ -284,19 +270,26 @@ window.generalReports = {
                 '<div class="val">$' + this.fmt(co.sales) + '</div>' +
                 '<div class="sub">الربح: $' + this.fmt(co.finalProfit) + '</div>' +
                 '</div>' : '') +
+            (jir ? '<div class="rpt-unified-item" style="background:rgba(239,68,68,.2);border-color:rgba(239,68,68,.5)">' +
+                '<div class="lbl">شركة Jir (USD)</div>' +
+                '<div class="val">-$' + this.fmt(jir.companyTotal) + '</div>' +
+                '<div class="sub">رواتب الشركة: $' + this.fmt(jir.companySalaries) +
+                ' / مصروف الشركة: $' + this.fmt(jir.companyExpenses) + '</div>' +
+                '</div>' : '') +
             '</div>';
 
         $('#unifiedPanel').html(html);
     },
 
     // ============================================================
-    //  التبويبات — عربي
+    //  التبويبات
     // ============================================================
     renderTabs: function (data) {
         var tabs = [
             { key: 'station',       label: 'محطة الوقود', icon: 'icon-gas-pump'  },
-            { key: 'printer',       label: 'الطباعة',    icon: 'icon-print'     },
-            { key: 'constructions', label: 'الإنشاءات',  icon: 'icon-building'  }
+            { key: 'printer',       label: 'الطباعة',     icon: 'icon-print'     },
+            { key: 'constructions', label: 'الإنشاءات',   icon: 'icon-building'  },
+            { key: 'jir',           label: 'شركة Jir',    icon: 'icon-briefcase' }
         ];
         var html = '';
         $.each(tabs, function (i, t) {
@@ -319,7 +312,7 @@ window.generalReports = {
     },
 
     // ============================================================
-    //  محطة الوقود — عربي
+    //  محطة الوقود
     // ============================================================
     renderStationTab: function (res, rate) {
         var el = $('#tab-station');
@@ -359,7 +352,7 @@ window.generalReports = {
     },
 
     // ============================================================
-    //  الطباعة — عربي
+    //  الطباعة
     // ============================================================
     renderPrinterTab: function (res) {
         var el = $('#tab-printer');
@@ -386,7 +379,7 @@ window.generalReports = {
     },
 
     // ============================================================
-    //  الإنشاءات — عربي
+    //  الإنشاءات
     // ============================================================
     renderConstructionsTab: function (res) {
         var el = $('#tab-constructions');
@@ -417,6 +410,97 @@ window.generalReports = {
             });
             html += '</tbody></table></div></div>';
         }
+        el.html(html);
+    },
+
+    // ============================================================
+    //  شركة Jir — رواتب الشركة / مصروف الشركة (USD فقط)
+    // ============================================================
+    renderJirTab: function (res) {
+        var el = $('#tab-jir');
+        if (!res || !res.success) {
+            el.html('<div class="rpt-error"><i class="icon icon-exclamation-triangle"></i> ' +
+                (res && res.message ? res.message : 'فشل الاتصال بقسم شركة Jir') + '</div>');
+            return;
+        }
+
+        var d = res.data || {};
+        var s = d.summary || {};
+
+        var salaries = generalReports.num(s.total_salaries || 0);
+        var expenses = generalReports.num(s.total_expenses || 0);
+        var total    = salaries + expenses;
+
+        var html = '<div class="rpt-kpis">' +
+            '<div class="rpt-kpi">' +
+                '<div class="rpt-kpi-top"><span class="rpt-kpi-label">رواتب الشركة</span>' +
+                '<span class="rpt-kpi-icon rpt-indigo"><i class="icon icon-users"></i></span></div>' +
+                '<div class="rpt-kpi-value">$' + generalReports.fmt(salaries) + '</div>' +
+                '<div class="rpt-kpi-hint">USD</div>' +
+            '</div>' +
+            '<div class="rpt-kpi">' +
+                '<div class="rpt-kpi-top"><span class="rpt-kpi-label">مصروف الشركة</span>' +
+                '<span class="rpt-kpi-icon rpt-orange"><i class="icon icon-shopping-cart"></i></span></div>' +
+                '<div class="rpt-kpi-value">$' + generalReports.fmt(expenses) + '</div>' +
+                '<div class="rpt-kpi-hint">USD</div>' +
+            '</div>' +
+            '<div class="rpt-kpi" style="background:linear-gradient(135deg,#fef2f2,#fee2e2);border-right:4px solid #dc2626;">' +
+                '<div class="rpt-kpi-top"><span class="rpt-kpi-label">إجمالي المصروفات</span>' +
+                '<span class="rpt-kpi-icon rpt-rose"><i class="icon icon-coins"></i></span></div>' +
+                '<div class="rpt-kpi-value" style="color:#dc2626">$' + generalReports.fmt(total) + '</div>' +
+                '<div class="rpt-kpi-hint">USD</div>' +
+            '</div>' +
+            '</div>';
+
+        // جدول تفاصيل رواتب الشركة
+        if (d.salaries && d.salaries.length > 0) {
+            html += '<div class="rpt-card"><div class="rpt-card-head">' +
+                '<h3><i class="icon icon-users"></i> تفاصيل رواتب الشركة</h3>' +
+                '<span class="rpt-pill">' + d.salaries.length + ' سجل</span></div>' +
+                '<div class="rpt-table-wrap"><table class="rpt-table"><thead><tr>' +
+                '<th>#</th><th>الموظف</th><th>المبلغ</th><th>التاريخ</th><th>البيان</th>' +
+                '</tr></thead><tbody>';
+            $.each(d.salaries, function (i, r) {
+                html += '<tr>' +
+                    '<td>' + (i + 1) + '</td>' +
+                    '<td>' + generalReports.esc(r.employee || 'غير محدد') + '</td>' +
+                    '<td class="rpt-neg">$' + generalReports.fmt(generalReports.num(r.salary)) + '</td>' +
+                    '<td>' + generalReports.esc(r.date || '') + '</td>' +
+                    '<td>' + generalReports.esc(r.note || '') + '</td>' +
+                    '</tr>';
+            });
+            html += '</tbody></table></div></div>';
+        }
+
+        // جدول تفاصيل مصروف الشركة
+        if (d.expenses && d.expenses.length > 0) {
+            html += '<div class="rpt-card"><div class="rpt-card-head">' +
+                '<h3><i class="icon icon-shopping-cart"></i> تفاصيل مصروف الشركة</h3>' +
+                '<span class="rpt-pill">' + d.expenses.length + ' سجل</span></div>' +
+                '<div class="rpt-table-wrap"><table class="rpt-table"><thead><tr>' +
+                '<th>#</th><th>البند</th><th>المبلغ</th><th>التاريخ</th><th>ملاحظة</th>' +
+                '</tr></thead><tbody>';
+            $.each(d.expenses, function (i, r) {
+                html += '<tr>' +
+                    '<td>' + (i + 1) + '</td>' +
+                    '<td>' + generalReports.esc(r.name || '') + '</td>' +
+                    '<td class="rpt-neg">$' + generalReports.fmt(generalReports.num(r.amount)) + '</td>' +
+                    '<td>' + generalReports.esc(r.date || '') + '</td>' +
+                    '<td>' + generalReports.esc(r.note || '') + '</td>' +
+                    '</tr>';
+            });
+            html += '</tbody></table></div></div>';
+        }
+
+        // لا توجد بيانات
+        if ((!d.salaries || d.salaries.length === 0) && (!d.expenses || d.expenses.length === 0)) {
+            html += '<div class="rpt-card"><div class="rpt-card-head">' +
+                '<h3><i class="icon icon-info-circle"></i> لا توجد سجلات</h3></div>' +
+                '<div class="rpt-card-body" style="text-align:center;padding:40px;color:#667085;">' +
+                'لا توجد فواتير دفع مسجلة لشركة Jir خلال الفترة المحددة.' +
+                '</div></div>';
+        }
+
         el.html(html);
     },
 
@@ -487,6 +571,38 @@ window.generalReports = {
         };
     },
 
+    // ✅ EXTRACT — شركة Jir (كل شيء USD — لا يوجد SYP)
+    extractJir: function (res) {
+        if (!res || !res.success) return null;
+        var d = res.data || {};
+        var s = d.summary || {};
+
+        var salaries = this.num(s.total_salaries || 0);
+        var expenses = this.num(s.total_expenses || 0);
+        var total    = salaries + expenses;
+
+        return {
+            sales: 0,
+            salaries: salaries,
+            materials: expenses,
+            otherExpenses: 0,
+            generalTotal: total,
+            netProfit: -total,
+            finalProfit: -total,
+            share: 0, shareUsd: 0, shareLabel: '', sharePct: 0,
+            salesUsd: 0,
+            salariesUsd: salaries,
+            materialsUsd: expenses,
+            otherExpensesUsd: 0,
+            generalTotalUsd: total,
+            netProfitUsd: -total,
+            finalProfitUsd: -total,
+            companySalaries: salaries,
+            companyExpenses: expenses,
+            companyTotal: total
+        };
+    },
+
     // ============================================================
     //  PRINT — نافذة منفصلة (Kurmancî)
     // ============================================================
@@ -498,7 +614,7 @@ window.generalReports = {
         var now  = new Date().toLocaleString('en-GB');
 
         var win = window.open('', '_blank', 'width=1200,height=850,scrollbars=yes,resizable=yes');
-        if (!win) { alert('الرجاء السماح بالنوافذ المنبثقة (Pop-ups) في المتصفح'); return; }
+        if (!win) { alert('الرجاء السماح بالنوافذ المنبثقة'); return; }
 
         win.document.write(
             '<!DOCTYPE html>' +
@@ -513,80 +629,59 @@ window.generalReports = {
         );
         win.document.close();
         win.onload = function () {
-            setTimeout(function () {
-                win.focus();
-                win.print();
-            }, 500);
+            setTimeout(function () { win.focus(); win.print(); }, 500);
         };
     },
 
-    // ============================================================
-    //  styleprint() — CSS الطباعة (Kurmancî — جدول واحد)
-    // ============================================================
     styleprint: function () {
         return [
             '@page { size: A4 landscape; margin: 10mm; }',
             '* { box-sizing: border-box; }',
             'html, body { margin:0; padding:0; background:#fff; color:#1a1a2e; font-family:"Segoe UI","Tahoma",system-ui,sans-serif; direction:ltr; -webkit-print-color-adjust:exact !important; print-color-adjust:exact !important; }',
             '.rpt-doc { padding:18px 22px; max-width:280mm; margin:0 auto; font-size:10px; line-height:1.5; direction:ltr; }',
-
-            /* HEAD */
-            '.rpt-clean-head { display:flex; justify-content:space-between; align-items:center; padding-bottom:14px; border-bottom:3px solid #1e3a8a; margin-bottom:16px; gap:20px; page-break-after:avoid; break-after:avoid; }',
+            '.rpt-clean-head { display:flex; justify-content:space-between; align-items:center; padding-bottom:14px; border-bottom:3px solid #1e3a8a; margin-bottom:16px; gap:20px; }',
             '.rpt-clean-brand { display:flex; align-items:center; gap:12px; }',
-            '.rpt-clean-logo { width:48px; height:48px; border-radius:12px; background:linear-gradient(135deg,#1e3a8a 0%,#3b82f6 100%); color:#fff; display:flex; align-items:center; justify-content:center; font-size:22px; box-shadow:0 4px 12px rgba(30,58,138,.25); }',
+            '.rpt-clean-logo { width:48px; height:48px; border-radius:12px; background:linear-gradient(135deg,#1e3a8a 0%,#3b82f6 100%); color:#fff; display:flex; align-items:center; justify-content:center; font-size:22px; }',
             '.rpt-clean-brand h1 { margin:0; font-size:18px; font-weight:900; color:#1e3a8a; letter-spacing:-.02em; }',
             '.rpt-clean-brand p { margin:2px 0 0; font-size:9px; color:#6b7280; font-weight:600; text-transform:uppercase; letter-spacing:.06em; }',
             '.rpt-clean-meta { text-align:right; }',
             '.rpt-clean-meta .meta-period { font-size:13px; font-weight:800; color:#1e3a8a; margin-bottom:2px; }',
             '.rpt-clean-meta .meta-dates { font-size:9px; color:#6b7280; font-weight:600; }',
             '.rpt-clean-meta .meta-rate { font-size:8px; color:#9ca3af; margin-top:2px; font-weight:600; }',
-
-            /* HERO */
-            '.rpt-clean-hero { background:linear-gradient(135deg,#059669 0%,#10b981 100%); color:#fff; padding:16px 20px; border-radius:12px; margin-bottom:16px; display:flex; justify-content:space-between; align-items:center; gap:20px; box-shadow:0 6px 20px rgba(5,150,105,.25); page-break-after:avoid; break-after:avoid; page-break-inside:avoid; break-inside:avoid; position:relative; overflow:hidden; }',
-            '.rpt-clean-hero.hero-loss { background:linear-gradient(135deg,#991b1b 0%,#dc2626 100%); box-shadow:0 6px 20px rgba(153,27,27,.25); }',
-            '.rpt-clean-hero::before { content:""; position:absolute; top:-50%; right:-10%; width:260px; height:260px; background:radial-gradient(circle,rgba(255,255,255,.12) 0%,transparent 70%); border-radius:50%; pointer-events:none; }',
+            '.rpt-clean-hero { background:linear-gradient(135deg,#059669 0%,#10b981 100%); color:#fff; padding:16px 20px; border-radius:12px; margin-bottom:16px; display:flex; justify-content:space-between; align-items:center; gap:20px; page-break-inside:avoid; break-inside:avoid; }',
+            '.rpt-clean-hero.hero-loss { background:linear-gradient(135deg,#991b1b 0%,#dc2626 100%); }',
             '.hero-left { position:relative; z-index:1; }',
             '.hero-tag { font-size:8px; font-weight:700; letter-spacing:.15em; text-transform:uppercase; opacity:.9; margin-bottom:4px; }',
-            '.hero-amount { font-size:28px; font-weight:900; letter-spacing:-.03em; line-height:1; margin-bottom:4px; font-variant-numeric:tabular-nums; }',
+            '.hero-amount { font-size:28px; font-weight:900; letter-spacing:-.03em; line-height:1; margin-bottom:4px; }',
             '.hero-equivalent { font-size:10px; opacity:.85; font-weight:600; }',
             '.hero-right { display:flex; gap:14px; position:relative; z-index:1; }',
             '.hero-stat { display:flex; flex-direction:column; gap:2px; padding:6px 12px; background:rgba(255,255,255,.15); border-radius:6px; border:1px solid rgba(255,255,255,.2); min-width:90px; }',
             '.hero-stat .stat-label { font-size:7px; font-weight:700; text-transform:uppercase; letter-spacing:.06em; opacity:.9; }',
-            '.hero-stat .stat-value { font-size:12px; font-weight:900; font-variant-numeric:tabular-nums; }',
-
-            /* TABLE SECTION */
+            '.hero-stat .stat-value { font-size:12px; font-weight:900; }',
             '.rpt-clean-table-section { page-break-inside:avoid; break-inside:avoid; }',
-            '.table-section-head { display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; page-break-after:avoid; break-after:avoid; }',
-            '.table-section-head h2 { margin:0; font-size:12px; font-weight:800; color:#111827; letter-spacing:-.01em; }',
-            '.table-pill { background:#eef2ff; color:#4338ca; padding:3px 10px; border-radius:999px; font-size:8px; font-weight:700; letter-spacing:.02em; }',
+            '.table-section-head { display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; }',
+            '.table-section-head h2 { margin:0; font-size:12px; font-weight:800; color:#111827; }',
+            '.table-pill { background:#eef2ff; color:#4338ca; padding:3px 10px; border-radius:999px; font-size:8px; font-weight:700; }',
             '.table-wrap { border-radius:10px; overflow:hidden; box-shadow:0 4px 12px rgba(16,24,40,.08); border:1px solid #e5e7eb; }',
-
-            /* TABLE */
             '.t-table { width:100%; border-collapse:collapse; font-size:9px; direction:ltr; }',
             '.t-table thead { background:linear-gradient(180deg,#1e3a8a 0%,#1e40af 100%); display:table-header-group; }',
-            '.t-head-main th { padding:8px 10px; font-size:9px; font-weight:800; color:#fff; text-align:center; letter-spacing:.04em; text-transform:uppercase; border-bottom:1px solid rgba(255,255,255,.15); }',
-            '.t-head-sub th { padding:6px 8px; font-size:7.5px; font-weight:700; color:#fbbf24; text-align:center; letter-spacing:.03em; text-transform:uppercase; background:#1e40af; border-bottom:1px solid rgba(255,255,255,.1); }',
+            '.t-head-main th { padding:8px 10px; font-size:9px; font-weight:800; color:#fff; text-align:center; letter-spacing:.04em; text-transform:uppercase; }',
+            '.t-head-sub th { padding:6px 8px; font-size:7.5px; font-weight:700; color:#fbbf24; text-align:center; letter-spacing:.03em; text-transform:uppercase; background:#1e40af; }',
             '.t-th-name { text-align:left !important; padding-left:14px !important; }',
             '.t-th-num { text-align:right !important; padding-right:10px !important; }',
             '.t-th-final { background:#065f46 !important; color:#fbbf24 !important; }',
-
-            /* TABLE BODY */
             '.t-row { background:#fff; border-bottom:1px solid #f3f4f6; page-break-inside:avoid; break-inside:avoid; }',
             '.t-row:nth-child(even) { background:#fafbfc; }',
             '.t-cell { padding:10px 8px; vertical-align:middle; border-bottom:1px solid #f3f4f6; }',
             '.t-name { padding-left:14px !important; text-align:left !important; }',
             '.t-proj { display:flex; align-items:center; gap:6px; }',
             '.t-emoji { font-size:14px; line-height:1; }',
-            '.t-proj-name { font-size:10px; font-weight:800; color:#111827; letter-spacing:-.01em; }',
+            '.t-proj-name { font-size:10px; font-weight:800; color:#111827; }',
             '.t-currency-tag { background:#fef3c7; color:#92400e; font-size:6.5px; font-weight:800; padding:1px 5px; border-radius:3px; letter-spacing:.05em; margin-left:4px; }',
-
-            /* NUMBER CELLS */
-            '.t-num { text-align:right !important; font-variant-numeric:tabular-nums; direction:ltr; padding-right:10px !important; }',
+            '.t-num { text-align:right !important; padding-right:10px !important; }',
             '.t-main { font-size:10px; font-weight:700; color:#111827; line-height:1.2; }',
             '.t-sub { font-size:7.5px; color:#6b7280; font-weight:600; margin-top:2px; padding-top:2px; border-top:1px dashed #e5e7eb; }',
             '.t-unit { font-size:7px; font-weight:500; color:#9ca3af; margin-left:2px; }',
-
-            /* COLORS */
             '.t-pos { color:#059669 !important; }',
             '.t-pos .t-main { color:#059669; }',
             '.t-pos .t-sub { color:#10b981; }',
@@ -601,24 +696,18 @@ window.generalReports = {
             '.t-final .t-sub { color:#059669; }',
             '.t-empty { color:#d1d5db !important; font-weight:400; font-size:12px; text-align:center !important; }',
             '.t-empty-row { text-align:center !important; color:#9ca3af; font-style:italic; font-size:9px; padding:14px !important; }',
-
-            /* TOTAL ROW */
-            '.t-total { background:linear-gradient(90deg,#1e3a8a 0%,#1e40af 100%) !important; color:#fff !important; border-top:3px solid #fbbf24 !important; page-break-inside:avoid; break-inside:avoid; }',
+            '.t-total { background:linear-gradient(90deg,#1e3a8a 0%,#1e40af 100%) !important; color:#fff !important; border-top:3px solid #fbbf24 !important; }',
             '.t-total td { color:#fff !important; font-size:10px !important; padding:12px 8px !important; border-bottom:none !important; }',
             '.t-total .t-name { padding-left:14px !important; }',
             '.t-total-name .t-proj-name { color:#fbbf24 !important; font-size:11px !important; }',
             '.t-total .t-main { color:#fff !important; font-size:11px !important; font-weight:900 !important; }',
-            '.t-total .t-sub { color:#fbbf24 !important; border-top-color:rgba(251,191,36,.3) !important; }',
+            '.t-total .t-sub { color:#fbbf24 !important; }',
             '.t-total .t-pos, .t-total .t-pos .t-main { color:#6ee7b7 !important; }',
             '.t-total .t-neg, .t-total .t-neg .t-main { color:#fca5a5 !important; }',
             '.t-total .t-share, .t-total .t-share .t-main { color:#c4b5fd !important; }',
             '.t-total .t-final, .t-total .t-final .t-main { color:#fbbf24 !important; font-size:12px !important; }',
-
-            /* FOOT */
             '.rpt-clean-foot { display:flex; justify-content:space-between; align-items:center; margin-top:16px; padding-top:10px; border-top:1px solid #e5e7eb; font-size:8px; color:#9ca3af; font-weight:600; }',
-
-            /* PRINT */
-            '@media print { .rpt-doc { padding:0; max-width:100%; } .rpt-clean-head, .rpt-clean-hero, .table-section-head { page-break-after:avoid; break-after:avoid; } .t-row, .t-total { page-break-inside:avoid; break-inside:avoid; } .t-table thead { display:table-header-group; } }'
+            '@media print { .rpt-doc { padding:0; max-width:100%; } .t-row, .t-total { page-break-inside:avoid; break-inside:avoid; } .t-table thead { display:table-header-group; } }'
         ].join('\n');
     },
 
@@ -630,21 +719,22 @@ window.generalReports = {
         var period = data.period || {};
         var now    = new Date().toLocaleString('en-GB');
 
-        var st = this.extractStation(data.station, rate);
-        var pr = this.extractPrinter(data.printer);
-        var co = this.extractConstructions(data.constructions);
+        var st  = this.extractStation(data.station, rate);
+        var pr  = this.extractPrinter(data.printer);
+        var co  = this.extractConstructions(data.constructions);
+        var jir = this.extractJir(data.jir);
 
         var totalSalesUsd = 0, totalSalariesUsd = 0, totalGeneralUsd = 0,
             totalMaterialsUsd = 0, totalNetUsd = 0, totalShareUsd = 0, totalFinalUsd = 0;
 
-        [st, pr, co].forEach(function (item) {
+        [st, pr, co, jir].forEach(function (item) {
             if (!item) return;
-            totalSalesUsd     += item.salesUsd || 0;
-            totalSalariesUsd  += item.salariesUsd || 0;
+            totalSalesUsd     += item.salesUsd     || 0;
+            totalSalariesUsd  += item.salariesUsd  || 0;
             totalGeneralUsd   += item.generalTotalUsd || 0;
             totalMaterialsUsd += item.materialsUsd || 0;
             totalNetUsd       += item.netProfitUsd || 0;
-            totalShareUsd     += item.shareUsd || 0;
+            totalShareUsd     += item.shareUsd     || 0;
             totalFinalUsd     += item.finalProfitUsd || 0;
         });
 
@@ -653,7 +743,6 @@ window.generalReports = {
 
         var html = '<div class="rpt-doc" dir="ltr">';
 
-        // HEAD
         html +=
             '<header class="rpt-clean-head">' +
                 '<div class="rpt-clean-brand">' +
@@ -670,7 +759,6 @@ window.generalReports = {
                 '</div>' +
             '</header>';
 
-        // HERO
         html +=
             '<div class="rpt-clean-hero' + (isLoss ? ' hero-loss' : '') + '">' +
                 '<div class="hero-left">' +
@@ -694,12 +782,10 @@ window.generalReports = {
                 '</div>' +
             '</div>';
 
-        // MAIN TABLE
-        html += this.buildUnifiedTable(st, pr, co, rate,
+        html += this.buildUnifiedTable(st, pr, co, jir, rate,
             totalSalesUsd, totalSalariesUsd, totalGeneralUsd, totalMaterialsUsd,
             totalNetUsd, totalShareUsd, totalFinalUsd);
 
-        // FOOT
         html +=
             '<footer class="rpt-clean-foot">' +
                 '<div>Kompanya Jêr — Sîstema Rapora Giştî © ' + new Date().getFullYear() + '</div>' +
@@ -713,7 +799,7 @@ window.generalReports = {
     // ============================================================
     //  Single Unified Table (Kurmancî)
     // ============================================================
-    buildUnifiedTable: function (st, pr, co, rate,
+    buildUnifiedTable: function (st, pr, co, jir, rate,
         totalSalesUsd, totalSalariesUsd, totalGeneralUsd, totalMaterialsUsd,
         totalNetUsd, totalShareUsd, totalFinalUsd) {
 
@@ -723,22 +809,19 @@ window.generalReports = {
             opts = opts || {};
             var isSyp    = opts.isSyp;
             var color    = opts.color || '';
-            var showSign = opts.showSign || false;
             var isBold   = opts.bold || false;
-
-            var abs  = Math.abs(value);
-            var sign = showSign ? (value >= 0 ? '+' : '−') : '';
+            var abs      = Math.abs(value);
 
             if (isSyp) {
                 var usd = abs / rate;
                 return '<td class="t-cell t-num ' + (color || '') + '">' +
-                    '<div class="t-main">' + sign + self.fmt(abs) + '<span class="t-unit">ل.س</span></div>' +
-                    '<div class="t-sub">' + sign + '$' + self.fmt(usd) + '</div>' +
+                    '<div class="t-main">' + self.fmt(abs) + '<span class="t-unit">ل.س</span></div>' +
+                    '<div class="t-sub">$' + self.fmt(usd) + '</div>' +
                 '</td>';
             }
 
             return '<td class="t-cell t-num ' + (color || '') + '">' +
-                (isBold ? '<strong>' : '') + sign + '$' + self.fmt(abs) + (isBold ? '</strong>' : '') +
+                (isBold ? '<strong>' : '') + '$' + self.fmt(abs) + (isBold ? '</strong>' : '') +
             '</td>';
         };
 
@@ -803,9 +886,10 @@ window.generalReports = {
                     '</tr>' +
                 '</thead>' +
                 '<tbody>' +
-                    row('Benzînxane', '⛽', st, true)  +
-                    row('Çapxaneyê',  '🖨️', pr, false) +
-                    row('Avahiyan',   '🏗️', co, false) +
+                    row('Benzînxane',  '⛽',  st,  true)  +
+                    row('Çapxaneyê',   '🖨️', pr,  false) +
+                    row('Avahiyan',    '🏗️', co,  false) +
+                    row('Şîrketa Jir', '🏢',  jir, false) +
                 '</tbody>' +
                 '<tfoot>' +
                     '<tr class="t-total">' +
@@ -860,11 +944,9 @@ generalReports.init();
 });
 </script>
 
-
 <style>
 /* ================================================================
    General Reports — Unified Design
-   UI + Clean Print (Single Table — Kurmancî)
    ================================================================ */
 
 :root {
@@ -894,9 +976,6 @@ generalReports.init();
     direction: rtl;
 }
 
-/* ================================================================
-   Header
-   ================================================================ */
 .rpt-header {
     display: flex;
     justify-content: space-between;
@@ -905,188 +984,71 @@ generalReports.init();
     flex-wrap: wrap;
     gap: 16px;
 }
-.rpt-header-left {
-    display: flex;
-    align-items: center;
-    gap: 14px;
-}
+.rpt-header-left { display: flex; align-items: center; gap: 14px; }
 .rpt-header-icon {
-    width: 52px;
-    height: 52px;
-    border-radius: 14px;
+    width: 52px; height: 52px; border-radius: 14px;
     background: linear-gradient(135deg, var(--rpt-primary), #8b5cf6);
-    color: #fff;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 22px;
-    box-shadow: 0 8px 20px rgba(99,102,241,.35);
+    color: #fff; display: flex; align-items: center; justify-content: center;
+    font-size: 22px; box-shadow: 0 8px 20px rgba(99,102,241,.35);
 }
-.rpt-header h1 {
-    margin: 0;
-    font-size: 24px;
-    font-weight: 700;
-    letter-spacing: -.02em;
-}
-.rpt-header p {
-    margin: 2px 0 0;
-    font-size: 13px;
-    color: var(--rpt-muted);
-}
-.rpt-header-actions {
-    display: flex;
-    gap: 10px;
-    flex-wrap: wrap;
-}
+.rpt-header h1 { margin: 0; font-size: 24px; font-weight: 700; letter-spacing: -.02em; }
+.rpt-header p  { margin: 2px 0 0; font-size: 13px; color: var(--rpt-muted); }
+.rpt-header-actions { display: flex; gap: 10px; flex-wrap: wrap; }
 
-/* ================================================================
-   Buttons
-   ================================================================ */
 .rpt-btn {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    padding: 10px 18px;
-    border-radius: var(--rpt-radius-sm);
-    border: 1px solid transparent;
-    font-size: 14px;
-    font-weight: 600;
-    cursor: pointer;
-    transition: all .18s ease;
-    white-space: nowrap;
-    font-family: inherit;
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 10px 18px; border-radius: var(--rpt-radius-sm);
+    border: 1px solid transparent; font-size: 14px; font-weight: 600;
+    cursor: pointer; transition: all .18s ease; white-space: nowrap; font-family: inherit;
 }
-.rpt-btn-primary {
-    background: var(--rpt-primary);
-    color: #fff;
-    box-shadow: 0 4px 14px rgba(99,102,241,.3);
-}
-.rpt-btn-primary:hover {
-    background: var(--rpt-primary-dark);
-    transform: translateY(-1px);
-}
-.rpt-btn-accent {
-    background: #101828;
-    color: #fff;
-}
-.rpt-btn-accent:hover {
-    background: #000;
-    transform: translateY(-1px);
-}
-.rpt-btn-ghost {
-    background: #fff;
-    color: var(--rpt-text);
-    border-color: var(--rpt-border);
-}
-.rpt-btn-ghost:hover {
-    background: #f9fafb;
-}
-.rpt-btn:disabled {
-    opacity: .5;
-    cursor: not-allowed;
-}
+.rpt-btn-primary { background: var(--rpt-primary); color: #fff; box-shadow: 0 4px 14px rgba(99,102,241,.3); }
+.rpt-btn-primary:hover { background: var(--rpt-primary-dark); transform: translateY(-1px); }
+.rpt-btn-accent { background: #101828; color: #fff; }
+.rpt-btn-accent:hover { background: #000; transform: translateY(-1px); }
+.rpt-btn-ghost { background: #fff; color: var(--rpt-text); border-color: var(--rpt-border); }
+.rpt-btn-ghost:hover { background: #f9fafb; }
+.rpt-btn:disabled { opacity: .5; cursor: not-allowed; }
 
-/* ================================================================
-   Filters
-   ================================================================ */
 .rpt-filters {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
-    gap: 14px;
-    background: var(--rpt-surface);
-    padding: 18px 20px;
-    border-radius: var(--rpt-radius);
-    border: 1px solid var(--rpt-border);
-    box-shadow: var(--rpt-shadow);
-    margin-bottom: 24px;
-    align-items: end;
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    gap: 14px; background: var(--rpt-surface); padding: 18px 20px;
+    border-radius: var(--rpt-radius); border: 1px solid var(--rpt-border);
+    box-shadow: var(--rpt-shadow); margin-bottom: 24px; align-items: end;
 }
 .rpt-filter label {
-    display: block;
-    font-size: 12px;
-    font-weight: 600;
-    color: var(--rpt-muted);
-    margin-bottom: 6px;
-    text-transform: uppercase;
-    letter-spacing: .03em;
+    display: block; font-size: 12px; font-weight: 600; color: var(--rpt-muted);
+    margin-bottom: 6px; text-transform: uppercase; letter-spacing: .03em;
 }
 .rpt-input {
-    width: 100%;
-    padding: 10px 12px;
-    background: #f9fafb;
-    border: 1.5px solid var(--rpt-border);
-    border-radius: var(--rpt-radius-sm);
-    font-size: 14px;
-    color: var(--rpt-text);
-    transition: all .15s;
-    font-family: inherit;
+    width: 100%; padding: 10px 12px; background: #f9fafb;
+    border: 1.5px solid var(--rpt-border); border-radius: var(--rpt-radius-sm);
+    font-size: 14px; color: var(--rpt-text); transition: all .15s; font-family: inherit;
 }
 .rpt-input:focus {
-    outline: none;
-    border-color: var(--rpt-primary);
-    background: #fff;
+    outline: none; border-color: var(--rpt-primary); background: #fff;
     box-shadow: 0 0 0 4px rgba(99,102,241,.1);
 }
-.rpt-range {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-}
-.rpt-range span {
-    color: var(--rpt-muted);
-    font-size: 12px;
-}
-.rpt-filter-btn {
-    display: flex;
-    align-items: end;
-}
-.rpt-filter-btn .rpt-btn {
-    width: 100%;
-    justify-content: center;
-}
+.rpt-range { display: flex; align-items: center; gap: 8px; }
+.rpt-range span { color: var(--rpt-muted); font-size: 12px; }
+.rpt-filter-btn { display: flex; align-items: end; }
+.rpt-filter-btn .rpt-btn { width: 100%; justify-content: center; }
 
-/* ================================================================
-   KPIs
-   ================================================================ */
 .rpt-kpis {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-    gap: 16px;
-    margin-bottom: 24px;
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 16px; margin-bottom: 24px;
 }
 .rpt-kpi {
-    background: var(--rpt-surface);
-    border: 1px solid var(--rpt-border);
-    border-radius: var(--rpt-radius);
-    padding: 18px 20px;
-    box-shadow: var(--rpt-shadow);
-    transition: transform .2s, box-shadow .2s;
-    position: relative;
-    overflow: hidden;
+    background: var(--rpt-surface); border: 1px solid var(--rpt-border);
+    border-radius: var(--rpt-radius); padding: 18px 20px;
+    box-shadow: var(--rpt-shadow); transition: transform .2s, box-shadow .2s;
+    position: relative; overflow: hidden;
 }
-.rpt-kpi:hover {
-    transform: translateY(-2px);
-    box-shadow: var(--rpt-shadow-lg);
-}
-.rpt-kpi-top {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-bottom: 12px;
-}
-.rpt-kpi-label {
-    font-size: 13px;
-    color: var(--rpt-muted);
-    font-weight: 500;
-}
+.rpt-kpi:hover { transform: translateY(-2px); box-shadow: var(--rpt-shadow-lg); }
+.rpt-kpi-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+.rpt-kpi-label { font-size: 13px; color: var(--rpt-muted); font-weight: 500; }
 .rpt-kpi-icon {
-    width: 34px;
-    height: 34px;
-    border-radius: 9px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 14px;
+    width: 34px; height: 34px; border-radius: 9px;
+    display: flex; align-items: center; justify-content: center; font-size: 14px;
 }
 .rpt-blue    { background: #e0ecff; color: var(--rpt-blue); }
 .rpt-green   { background: #d1fae5; color: var(--rpt-green); }
@@ -1097,394 +1059,118 @@ generalReports.init();
 .rpt-violet  { background: #ede9fe; color: #7c3aed; }
 .rpt-indigo  { background: #eef2ff; color: #4338ca; }
 .rpt-orange  { background: #fff7ed; color: #c2410c; }
-.rpt-kpi-value {
-    font-size: 28px;
-    font-weight: 800;
-    color: var(--rpt-text);
-    letter-spacing: -.02em;
-    line-height: 1.1;
-}
-.rpt-kpi-hint {
-    font-size: 12px;
-    color: var(--rpt-muted);
-    margin-top: 4px;
-}
-.rpt-kpi-value.neg {
-    color: var(--rpt-red);
-}
+.rpt-kpi-value { font-size: 28px; font-weight: 800; color: var(--rpt-text); letter-spacing: -.02em; line-height: 1.1; }
+.rpt-kpi-hint { font-size: 12px; color: var(--rpt-muted); margin-top: 4px; }
+.rpt-kpi-value.neg { color: var(--rpt-red); }
 
-/* ================================================================
-   Unified Summary (Hero card)
-   ================================================================ */
 .rpt-unified {
     background: linear-gradient(135deg, #1e3a8a 0%, #3b82f6 100%);
-    color: #fff;
-    border-radius: var(--rpt-radius);
-    padding: 24px;
-    margin-bottom: 24px;
-    box-shadow: 0 12px 32px rgba(30,58,138,.25);
+    color: #fff; border-radius: var(--rpt-radius); padding: 24px;
+    margin-bottom: 24px; box-shadow: 0 12px 32px rgba(30,58,138,.25);
 }
-.rpt-unified-head {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-bottom: 18px;
-}
-.rpt-unified-head h2 {
-    margin: 0;
-    font-size: 18px;
-}
+.rpt-unified-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 18px; }
+.rpt-unified-head h2 { margin: 0; font-size: 18px; }
 .rpt-unified-rate {
-    background: rgba(255,255,255,.15);
-    padding: 6px 14px;
-    border-radius: 999px;
-    font-size: 12px;
-    font-weight: 600;
+    background: rgba(255,255,255,.15); padding: 6px 14px;
+    border-radius: 999px; font-size: 12px; font-weight: 600;
 }
-.rpt-unified-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-    gap: 16px;
-}
+.rpt-unified-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; }
 .rpt-unified-item {
-    background: rgba(255,255,255,.1);
-    border: 1px solid rgba(255,255,255,.2);
-    border-radius: 10px;
-    padding: 16px 18px;
+    background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.2);
+    border-radius: 10px; padding: 16px 18px;
 }
-.rpt-unified-item .lbl {
-    font-size: 12px;
-    opacity: .85;
-    margin-bottom: 6px;
-    font-weight: 500;
-}
-.rpt-unified-item .val {
-    font-size: 22px;
-    font-weight: 800;
-    letter-spacing: -.02em;
-}
-.rpt-unified-item .sub {
-    font-size: 11px;
-    opacity: .75;
-    margin-top: 4px;
-}
+.rpt-unified-item .lbl { font-size: 12px; opacity: .85; margin-bottom: 6px; font-weight: 500; }
+.rpt-unified-item .val { font-size: 22px; font-weight: 800; letter-spacing: -.02em; }
+.rpt-unified-item .sub { font-size: 11px; opacity: .75; margin-top: 4px; }
 
-/* ================================================================
-   Tabs
-   ================================================================ */
 .rpt-tabs {
-    display: flex;
-    gap: 4px;
-    background: #fff;
-    border-bottom: 1px solid var(--rpt-border);
-    border-radius: var(--rpt-radius) var(--rpt-radius) 0 0;
-    padding: 8px 12px 0;
-    overflow-x: auto;
-    margin-bottom: 0;
+    display: flex; gap: 4px; background: #fff; border-bottom: 1px solid var(--rpt-border);
+    border-radius: var(--rpt-radius) var(--rpt-radius) 0 0; padding: 8px 12px 0;
+    overflow-x: auto; margin-bottom: 0;
 }
 .rpt-tab {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    padding: 12px 20px;
-    background: transparent;
-    border: none;
-    border-bottom: 3px solid transparent;
-    color: var(--rpt-muted);
-    font-size: 14px;
-    font-weight: 600;
-    cursor: pointer;
-    transition: all .18s;
-    white-space: nowrap;
-    font-family: inherit;
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 12px 20px; background: transparent; border: none;
+    border-bottom: 3px solid transparent; color: var(--rpt-muted);
+    font-size: 14px; font-weight: 600; cursor: pointer;
+    transition: all .18s; white-space: nowrap; font-family: inherit;
 }
-.rpt-tab:hover {
-    color: var(--rpt-text);
-    background: #f9fafb;
-}
-.rpt-tab.active {
-    color: var(--rpt-primary-dark);
-    border-bottom-color: var(--rpt-primary);
-    background: #fff;
-}
+.rpt-tab:hover { color: var(--rpt-text); background: #f9fafb; }
+.rpt-tab.active { color: var(--rpt-primary-dark); border-bottom-color: var(--rpt-primary); background: #fff; }
 .rpt-tab .tab-badge {
-    background: #f1f5f9;
-    color: var(--rpt-muted);
-    padding: 2px 8px;
-    border-radius: 999px;
-    font-size: 11px;
-    font-weight: 700;
+    background: #f1f5f9; color: var(--rpt-muted); padding: 2px 8px;
+    border-radius: 999px; font-size: 11px; font-weight: 700;
 }
-.rpt-tab.active .tab-badge {
-    background: #eef2ff;
-    color: var(--rpt-primary-dark);
-}
-.rpt-tab.error {
-    color: var(--rpt-red);
-}
-.rpt-tab.error .tab-badge {
-    background: #fee2e2;
-    color: var(--rpt-red);
-}
+.rpt-tab.active .tab-badge { background: #eef2ff; color: var(--rpt-primary-dark); }
+.rpt-tab.error { color: var(--rpt-red); }
+.rpt-tab.error .tab-badge { background: #fee2e2; color: var(--rpt-red); }
 
 .rpt-tab-panel {
-    display: none;
-    background: #fff;
-    border: 1px solid var(--rpt-border);
-    border-top: none;
-    border-radius: 0 0 var(--rpt-radius) var(--rpt-radius);
-    box-shadow: var(--rpt-shadow);
-    padding: 24px;
-    margin-bottom: 24px;
+    display: none; background: #fff; border: 1px solid var(--rpt-border);
+    border-top: none; border-radius: 0 0 var(--rpt-radius) var(--rpt-radius);
+    box-shadow: var(--rpt-shadow); padding: 24px; margin-bottom: 24px;
 }
-.rpt-tab-panel.active {
-    display: block;
-}
+.rpt-tab-panel.active { display: block; }
 
-/* ================================================================
-   Card
-   ================================================================ */
 .rpt-card {
-    background: var(--rpt-surface);
-    border: 1px solid var(--rpt-border);
-    border-radius: var(--rpt-radius);
-    box-shadow: var(--rpt-shadow);
-    overflow: hidden;
-    margin-bottom: 20px;
+    background: var(--rpt-surface); border: 1px solid var(--rpt-border);
+    border-radius: var(--rpt-radius); box-shadow: var(--rpt-shadow);
+    overflow: hidden; margin-bottom: 20px;
 }
 .rpt-card-head {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    padding: 16px 20px;
-    border-bottom: 1px solid var(--rpt-border);
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 16px 20px; border-bottom: 1px solid var(--rpt-border);
 }
-.rpt-card-head h3 {
-    margin: 0;
-    font-size: 15px;
-    font-weight: 700;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-}
-.rpt-card-head h3 i {
-    color: var(--rpt-primary);
-}
-.rpt-card-body {
-    padding: 20px;
-}
-.rpt-pill {
-    background: #f1f5f9;
-    color: var(--rpt-muted);
-    padding: 4px 12px;
-    border-radius: 999px;
-    font-size: 12px;
-    font-weight: 600;
-}
+.rpt-card-head h3 { margin: 0; font-size: 15px; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+.rpt-card-head h3 i { color: var(--rpt-primary); }
+.rpt-card-body { padding: 20px; }
+.rpt-pill { background: #f1f5f9; color: var(--rpt-muted); padding: 4px 12px; border-radius: 999px; font-size: 12px; font-weight: 600; }
 
-/* ================================================================
-   Tables (UI)
-   ================================================================ */
-.rpt-table-wrap {
-    overflow-x: auto;
-}
-.rpt-table {
-    width: 100%;
-    border-collapse: collapse;
-    font-size: 13.5px;
-}
-.rpt-table thead {
-    background: #f9fafb;
-}
+.rpt-table-wrap { overflow-x: auto; }
+.rpt-table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+.rpt-table thead { background: #f9fafb; }
 .rpt-table th {
-    padding: 12px 16px;
-    text-align: right;
-    font-weight: 600;
-    font-size: 12px;
-    color: var(--rpt-muted);
-    text-transform: uppercase;
-    letter-spacing: .04em;
-    white-space: nowrap;
-    border-bottom: 1px solid var(--rpt-border);
+    padding: 12px 16px; text-align: right; font-weight: 600; font-size: 12px;
+    color: var(--rpt-muted); text-transform: uppercase; letter-spacing: .04em;
+    white-space: nowrap; border-bottom: 1px solid var(--rpt-border);
 }
 .rpt-table td {
-    padding: 12px 16px;
-    border-bottom: 1px solid #f3f5f8;
-    color: var(--rpt-text);
-    vertical-align: middle;
+    padding: 12px 16px; border-bottom: 1px solid #f3f5f8;
+    color: var(--rpt-text); vertical-align: middle;
 }
-.rpt-table tbody tr:hover {
-    background: #fafbfc;
-}
-.rpt-table tbody tr:last-child td {
-    border-bottom: none;
-}
-.rpt-empty {
-    text-align: center !important;
-    padding: 40px !important;
-    color: var(--rpt-muted);
-}
-
-.rpt-badge {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    padding: 3px 9px;
-    border-radius: 999px;
-    font-size: 11px;
-    font-weight: 600;
-}
-.rpt-badge-input   { background: #eef2ff; color: var(--rpt-primary-dark); }
-.rpt-badge-surplus { background: #fef3c7; color: #92400e; }
-.rpt-badge-green   { background: #d1fae5; color: #059669; }
-.rpt-badge-red     { background: #fee2e2; color: #dc2626; }
-.rpt-badge-amber   { background: #fef3c7; color: #92400e; }
+.rpt-table tbody tr:hover { background: #fafbfc; }
+.rpt-table tbody tr:last-child td { border-bottom: none; }
+.rpt-empty { text-align: center !important; padding: 40px !important; color: var(--rpt-muted); }
 
 .rpt-pos { color: #059669; font-weight: 700; }
 .rpt-neg { color: #dc2626; font-weight: 700; }
 
-/* ================================================================
-   Error box
-   ================================================================ */
 .rpt-error {
-    background: #fef2f2;
-    border: 1px solid #fecaca;
-    color: #991b1b;
-    padding: 14px 16px;
-    border-radius: var(--rpt-radius-sm);
-    margin-bottom: 16px;
-    font-size: 13px;
-    display: flex;
-    align-items: flex-start;
-    gap: 10px;
+    background: #fef2f2; border: 1px solid #fecaca; color: #991b1b;
+    padding: 14px 16px; border-radius: var(--rpt-radius-sm);
+    margin-bottom: 16px; font-size: 13px; display: flex; align-items: flex-start; gap: 10px;
 }
 
-/* ================================================================
-   Loading
-   ================================================================ */
-.rpt-loading {
-    text-align: center;
-    padding: 40px;
-    color: var(--rpt-muted);
-}
+.rpt-loading { text-align: center; padding: 40px; color: var(--rpt-muted); }
 .rpt-loading .spinner {
-    display: inline-block;
-    width: 40px;
-    height: 40px;
-    border: 4px solid #e5e7eb;
-    border-top-color: var(--rpt-primary);
-    border-radius: 50%;
-    animation: rpt-spin 1s linear infinite;
-    margin-bottom: 12px;
+    display: inline-block; width: 40px; height: 40px;
+    border: 4px solid #e5e7eb; border-top-color: var(--rpt-primary);
+    border-radius: 50%; animation: rpt-spin 1s linear infinite; margin-bottom: 12px;
 }
-@keyframes rpt-spin {
-    to { transform: rotate(360deg); }
-}
+@keyframes rpt-spin { to { transform: rotate(360deg); } }
 
-/* ================================================================
-   Print Modal
-   ================================================================ */
-.rpt-print-modal {
-    position: fixed;
-    inset: 0;
-    background: rgba(16,24,40,.65);
-    backdrop-filter: blur(3px);
-    z-index: 99999;
-    display: none;
-    align-items: center;
-    justify-content: center;
-    padding: 24px;
-}
-.rpt-print-modal.active {
-    display: flex;
-}
-.rpt-print-box {
-    background: #fff;
-    border-radius: 16px;
-    max-width: 1200px;
-    width: 100%;
-    max-height: 92vh;
-    display: flex;
-    flex-direction: column;
-    box-shadow: 0 32px 64px rgba(0,0,0,.25);
-    overflow: hidden;
-}
-.rpt-print-bar {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    padding: 14px 20px;
-    border-bottom: 1px solid var(--rpt-border);
-    background: #f9fafb;
-    flex-shrink: 0;
-}
-.rpt-print-bar h3 {
-    margin: 0;
-    font-size: 15px;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-}
-.rpt-print-btns {
-    display: flex;
-    gap: 8px;
-}
-.rpt-print-body {
-    padding: 24px;
-    overflow-y: auto;
-    background: #f3f5f8;
-    flex: 1;
-}
-
-/* ================================================================
-   Responsive
-   ================================================================ */
-@media (max-width: 1024px) {
-    .rpt-unified-grid {
-        grid-template-columns: repeat(2, 1fr);
-    }
-}
 @media (max-width: 768px) {
-    .rpt-app {
-        padding: 14px;
-    }
-    .rpt-header {
-        flex-direction: column;
-        align-items: stretch;
-    }
-    .rpt-header-actions {
-        width: 100%;
-    }
-    .rpt-header-actions .rpt-btn {
-        flex: 1;
-        justify-content: center;
-    }
-    .rpt-filters {
-        grid-template-columns: 1fr;
-        padding: 14px;
-    }
-    .rpt-kpis {
-        grid-template-columns: 1fr 1fr;
-        gap: 10px;
-    }
-    .rpt-kpi {
-        padding: 14px;
-    }
-    .rpt-kpi-value {
-        font-size: 22px;
-    }
-    .rpt-tabs {
-        overflow-x: auto;
-    }
-    .rpt-tab {
-        padding: 10px 14px;
-        font-size: 13px;
-    }
-    .rpt-tab-panel {
-        padding: 14px;
-    }
-    .rpt-unified-grid {
-        grid-template-columns: 1fr;
-    }
+    .rpt-app { padding: 14px; }
+    .rpt-header { flex-direction: column; align-items: stretch; }
+    .rpt-header-actions { width: 100%; }
+    .rpt-header-actions .rpt-btn { flex: 1; justify-content: center; }
+    .rpt-filters { grid-template-columns: 1fr; padding: 14px; }
+    .rpt-kpis { grid-template-columns: 1fr 1fr; gap: 10px; }
+    .rpt-kpi { padding: 14px; }
+    .rpt-kpi-value { font-size: 22px; }
+    .rpt-tabs { overflow-x: auto; }
+    .rpt-tab { padding: 10px 14px; font-size: 13px; }
+    .rpt-tab-panel { padding: 14px; }
+    .rpt-unified-grid { grid-template-columns: 1fr; }
 }
 </style>

@@ -4,44 +4,73 @@ use Backend\Classes\Controller;
 use BackendMenu;
 use Carbon\Carbon;
 
+// ✅ نماذج Finance (قسم Jir الداخلي — ليس API)
+use Finance\Finance\Models\Invoice;
+use Finance\Finance\Models\Center;
+use Finance\Finance\Models\ModelType;
+
 class GeneralReports extends Controller
 {
     /**
-     * API Key الموحد
+     * API Key الموحد (للمشاريع الخارجية فقط)
      */
     protected $apiKey = 'jaber_jindar_12122121';
 
     /**
-     * روابط المشاريع
+     * المشاريع — بعضها API وبعضها داخلي
      */
     protected $endpoints = [
         'station' => [
+            'type'     => 'api',
             'url'      => 'https://station.jindar.net/api/monthly-finance',
             'name'     => 'محطة الوقود',
             'currency' => 'SYP',
         ],
         'sewing' => [
+            'type'     => 'api',
             'url'      => 'https://sewing.jindar.net/api/sewing-report',
             'name'     => 'الخياطة',
             'currency' => 'USD',
         ],
         'printer' => [
+            'type'     => 'api',
             'url'      => 'http://printer.jindar.net/api/printer-report',
             'name'     => 'الطباعة',
             'currency' => 'USD',
         ],
         'constructions' => [
+            'type'     => 'api',
             'url'      => 'https://constructions.jindar.net/api/construction-report',
             'name'     => 'الإنشاءات',
             'currency' => 'USD',
         ],
+
+        // ✅ قسم داخلي — شركة Jir (يُقرأ من قاعدة البيانات مباشرة)
+        'jir' => [
+            'type'     => 'local',
+            'name'     => 'شركة Jir',
+            'currency' => 'USD',
+        ],
+    ];
+
+    /**
+     * إعدادات قسم شركة Jir
+     */
+    protected $jirConfig = [
+        // اسم المركز في جدول finance_finance_centers
+        'center_name' => 'شركة jir',
+
+        // اسم بند الرواتب في جدول ModelType
+        'salary_type_name' => 'رواتب الشركة',
+
+        // اسم بند المصروف في جدول ModelType
+        'expense_type_name' => 'مصروف الشركة',
     ];
 
     public function __construct()
     {
         parent::__construct();
         BackendMenu::setContext('Car.Car', 'reports', 'general-reports');
-
         $this->addCss('/plugins/car/car/assets/css/general-reports.css');
     }
 
@@ -58,7 +87,7 @@ class GeneralReports extends Controller
     }
 
     // ================================================================
-    //  اختبار الاتصالات (للتشخيص)
+    //  اختبار الاتصالات
     // ================================================================
     public function onTestConnections()
     {
@@ -68,7 +97,13 @@ class GeneralReports extends Controller
         foreach ($this->endpoints as $key => $endpoint) {
             $start = microtime(true);
 
-            // station لا يدعم type — استخدم month فقط
+            // ✅ قسم داخلي (Jir) — اختبار DB
+            if (($endpoint['type'] ?? 'api') === 'local') {
+                $results[$key] = $this->testJirConnection($endpoint, $start);
+                continue;
+            }
+
+            // اختبار API خارجي
             $params = ($key === 'station')
                 ? ['month' => $testMonth]
                 : ['type' => 'monthly', 'month' => $testMonth];
@@ -95,6 +130,77 @@ class GeneralReports extends Controller
         ];
     }
 
+    /**
+     * اختبار اتصال شركة Jir (داخلي — DB)
+     */
+    protected function testJirConnection($endpoint, $startTime)
+    {
+        try {
+            $center = $this->findJirCenter();
+
+            if (!$center) {
+                return [
+                    'name'             => $endpoint['name'],
+                    'url'              => 'DB Local — Center "' . $this->jirConfig['center_name'] . '"',
+                    'status'           => 'error',
+                    'http_code'        => null,
+                    'response_time_ms' => round((microtime(true) - $startTime) * 1000),
+                    'message'          => '❌ لم يتم العثور على مركز "' . $this->jirConfig['center_name'] . '" في جدول finance_finance_centers',
+                ];
+            }
+
+            // البحث عن بندي الرواتب والمصروف
+            $salaryType  = $this->findModelTypeByName($this->jirConfig['salary_type_name']);
+            $expenseType = $this->findModelTypeByName($this->jirConfig['expense_type_name']);
+
+            $countSalary  = 0;
+            $countExpense = 0;
+
+            if ($salaryType) {
+                $countSalary = Invoice::where('center_id', $center->id)
+                    ->where('type', 'payment')
+                    ->where('type_id', $salaryType->id)
+                    ->count();
+            }
+            if ($expenseType) {
+                $countExpense = Invoice::where('center_id', $center->id)
+                    ->where('type', 'payment')
+                    ->where('type_id', $expenseType->id)
+                    ->count();
+            }
+
+            $missing = [];
+            if (!$salaryType)  $missing[] = 'بند "' . $this->jirConfig['salary_type_name'] . '"';
+            if (!$expenseType) $missing[] = 'بند "' . $this->jirConfig['expense_type_name'] . '"';
+
+            $msg = '✅ المركز موجود (id=' . $center->id . ')';
+            $msg .= ' | رواتب: ' . $countSalary . ' فاتورة';
+            $msg .= ' | مصروف: ' . $countExpense . ' فاتورة';
+            if ($missing) {
+                $msg .= ' | ⚠️ مفقود: ' . implode(' + ', $missing);
+            }
+
+            return [
+                'name'             => $endpoint['name'],
+                'url'              => 'DB Local — Center "' . $center->name . '" (id=' . $center->id . ')',
+                'status'           => $missing ? 'error' : 'ok',
+                'http_code'        => null,
+                'response_time_ms' => round((microtime(true) - $startTime) * 1000),
+                'message'          => $msg,
+            ];
+
+        } catch (\Throwable $e) {
+            return [
+                'name'             => $endpoint['name'],
+                'url'              => 'DB Local',
+                'status'           => 'error',
+                'http_code'        => null,
+                'response_time_ms' => round((microtime(true) - $startTime) * 1000),
+                'message'          => 'خطأ DB: ' . $e->getMessage(),
+            ];
+        }
+    }
+
     // ================================================================
     //  جلب التقارير الموحدة
     // ================================================================
@@ -113,8 +219,11 @@ class GeneralReports extends Controller
 
             foreach ($this->endpoints as $key => $endpoint) {
                 try {
-                    // station لا يدعم daily/custom — نستخدم month فقط
-                    if ($key === 'station' && in_array($type, ['daily', 'custom'])) {
+                    // ✅ Jir: قراءة من قاعدة البيانات
+                    if (($endpoint['type'] ?? 'api') === 'local') {
+                        $res = $this->fetchJirData($start, $end);
+                    }
+                    elseif ($key === 'station' && in_array($type, ['daily', 'custom'])) {
                         $res = $this->fetchApi($endpoint['url'], ['month' => $start->format('Y-m')]);
                     } else {
                         $res = $this->fetchApi($endpoint['url'], $params);
@@ -154,6 +263,7 @@ class GeneralReports extends Controller
                     'sewing'        => $results['sewing']        ?? null,
                     'printer'       => $results['printer']       ?? null,
                     'constructions' => $results['constructions'] ?? null,
+                    'jir'           => $results['jir']           ?? null,
                     'errors'        => $errors,
                 ],
             ];
@@ -168,25 +278,165 @@ class GeneralReports extends Controller
     }
 
     // ================================================================
+    //  جلب بيانات شركة Jir (داخلي — من جدول Invoices)
+    // ================================================================
+    protected function fetchJirData($start, $end)
+    {
+        try {
+            // 1) العثور على مركز شركة Jir
+            $center = $this->findJirCenter();
+            if (!$center) {
+                return [
+                    'success' => false,
+                    'message' => 'لم يتم العثور على مركز "' . $this->jirConfig['center_name'] . '" في جدول Centers',
+                    'data'    => null,
+                ];
+            }
+
+            // 2) العثور على بندي الرواتب والمصروف
+            $salaryType  = $this->findModelTypeByName($this->jirConfig['salary_type_name']);
+            $expenseType = $this->findModelTypeByName($this->jirConfig['expense_type_name']);
+
+            if (!$salaryType && !$expenseType) {
+                return [
+                    'success' => false,
+                    'message' => 'لم يتم العثور على بندي "' . $this->jirConfig['salary_type_name'] .
+                                 '" و "' . $this->jirConfig['expense_type_name'] . '" في جدول ModelTypes',
+                    'data'    => null,
+                ];
+            }
+
+            $typeIds = array_filter([
+                $salaryType  ? $salaryType->id  : null,
+                $expenseType ? $expenseType->id : null,
+            ]);
+
+            // 3) جلب فواتير الدفع (المصاريف) للمركز خلال الفترة
+            $invoices = Invoice::where('center_id', $center->id)
+                ->where('type', 'payment')
+                ->whereIn('type_id', $typeIds)
+                ->whereBetween('created_at', [$start, $end])
+                ->with(['model_type'])
+                ->orderBy('created_at', 'desc')
+                ->get();
+
+            // 4) تصنيف: رواتب vs مصروف
+            $salariesTotal = 0.0;
+            $expensesTotal = 0.0;
+            $salaries = [];
+            $expenses = [];
+
+            foreach ($invoices as $inv) {
+                // العملة: كل شيء USD — لا يوجد SYP
+                $amount = (float) $inv->amount;
+
+                $mtName   = $inv->model_type ? (string) $inv->model_type->name : '';
+                $isSalary = $salaryType && $inv->type_id == $salaryType->id;
+                $isExpense = $expenseType && $inv->type_id == $expenseType->id;
+
+                $dateStr = $inv->created_at ? $inv->created_at->format('Y-m-d') : '';
+
+                if ($isSalary) {
+                    $salariesTotal += $amount;
+                    $salaries[] = [
+                        'employee'   => $inv->payment_to ?: 'غير محدد',
+                        'salary'     => round($amount, 2),
+                        'date'       => $dateStr,
+                        'note'       => $inv->disbursement_statement ?: '',
+                        'model_type' => $mtName,
+                    ];
+                } elseif ($isExpense) {
+                    $expensesTotal += $amount;
+                    $expenses[] = [
+                        'name'       => $inv->disbursement_statement ?: $mtName,
+                        'amount'     => round($amount, 2),
+                        'date'       => $dateStr,
+                        'note'       => $inv->payment_to ?: '',
+                        'model_type' => $mtName,
+                    ];
+                }
+            }
+
+            return [
+                'success' => true,
+                'data' => [
+                    'summary' => [
+                        'total_salaries' => round($salariesTotal, 2),
+                        'total_expenses' => round($expensesTotal, 2),
+                        'total'          => round($salariesTotal + $expensesTotal, 2),
+                    ],
+                    'salaries'  => $salaries,
+                    'expenses'  => $expenses,
+                    'center'    => $center->name,
+                    'center_id' => $center->id,
+                    'count'     => $invoices->count(),
+                ],
+            ];
+
+        } catch (\Throwable $e) {
+            return [
+                'success' => false,
+                'message' => 'خطأ في جلب بيانات شركة Jir: ' . $e->getMessage(),
+                'data'    => null,
+            ];
+        }
+    }
+
+    /**
+     * البحث عن مركز شركة Jir (اسم مطابق أو LIKE)
+     */
+    protected function findJirCenter()
+    {
+        $name = $this->jirConfig['center_name'];
+
+        // أولاً: مطابقة تامة
+        $center = Center::where('name', $name)->first();
+        if ($center) return $center;
+
+        // ثانياً: مطابقة جزئية (LIKE)
+        $center = Center::where('name', 'like', '%' . $name . '%')->first();
+        if ($center) return $center;
+
+        // ثالثاً: بحث عن "jir" بشكل عام
+        $center = Center::where('name', 'like', '%jir%')
+            ->orWhere('name', 'like', '%Jir%')
+            ->orWhere('name', 'like', '%JIR%')
+            ->first();
+
+        return $center;
+    }
+
+    /**
+     * البحث عن ModelType بالاسم
+     */
+    protected function findModelTypeByName($name)
+    {
+        if (!$name) return null;
+
+        $mt = ModelType::where('name', $name)->first();
+        if ($mt) return $mt;
+
+        // LIKE كـ fallback
+        return ModelType::where('name', 'like', '%' . $name . '%')->first();
+    }
+
+    // ================================================================
     //  جلب API واحد — cURL أولاً ثم Guzzle
     // ================================================================
     protected function fetchApi($url, $params)
     {
         $fullUrl = $url . '?' . http_build_query($params);
 
-        // 1) جرّب cURL أولاً (مدمج في PHP — لا يحتاج تثبيت)
         if (function_exists('curl_init')) {
             return $this->curlFetch($fullUrl);
         }
-
-        // 2) Fallback: Guzzle إذا كان مثبتاً
         if (class_exists('\GuzzleHttp\Client')) {
             return $this->guzzleFetch($url, $params);
         }
 
         return [
             'success' => false,
-            'message' => 'لا يوجد cURL ولا Guzzle. ثبّت Guzzle: composer require guzzlehttp/guzzle',
+            'message' => 'لا يوجد cURL ولا Guzzle',
             'data'    => null,
         ];
     }
@@ -264,12 +514,11 @@ class GeneralReports extends Controller
     {
         $data = json_decode($body, true);
 
-        // إذا لم يكن JSON صالحاً (صفحة HTML / تسجيل دخول / خطأ)
         if (!is_array($data)) {
             $preview = trim(strip_tags(substr($body, 0, 300)));
             return [
                 'success'    => false,
-                'message'    => 'استجابة غير JSON (HTTP ' . $statusCode . ') — ربما الرابط خاطئ أو صفحة تسجيل دخول. المعاينة: ' . $preview,
+                'message'    => 'استجابة غير JSON (HTTP ' . $statusCode . ') — ' . $preview,
                 'data'       => null,
                 '_http_code' => $statusCode,
                 '_url'       => $url,
@@ -277,7 +526,6 @@ class GeneralReports extends Controller
         }
 
         $data['_http_code'] = $statusCode;
-
         if (empty($data['success'])) {
             $data['message'] = $data['message'] ?? ('API returned success=false (HTTP ' . $statusCode . ')');
         }
