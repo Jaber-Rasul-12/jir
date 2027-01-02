@@ -71,41 +71,12 @@ class Invoices extends Controller
     }
 
     /**
-     * AJAX: فلترة الإحصائيات (نوع الصرف + العملة فقط)
+     * بناء الإحصائيات - حساب عام فقط (بدون أشهر ولا سنوات)
      */
-    public function onFilterStats()
+    protected function buildStatistics()
     {
-        $filters = [
-            'type_id'  => post('type_id'),
-            'currency' => post('currency'),
-        ];
-
-        $stats = $this->buildStatistics($filters);
-
-        return [
-            '#stats-container' => $this->makePartial('statistics_full', $stats),
-        ];
-    }
-
-    /**
-     * بناء الإحصائيات - حساب عام (بدون سنوات أو أشهر)
-     */
-    protected function buildStatistics($filters = [])
-    {
-        $filters = array_merge([
-            'type_id'  => null,
-            'currency' => null,
-        ], $filters);
-
-        // ============ Helper: تطبيق فلاتر النوع والعملة ============
-        $applyFilters = function ($query, $alias = 'finance_finance_invoices') use ($filters) {
-            if (!empty($filters['type_id']))  $query->where("$alias.type_id",  $filters['type_id']);
-            if (!empty($filters['currency'])) $query->where("$alias.currency", $filters['currency']);
-            return $query;
-        };
-
         // ============ 1. إحصائيات عامة حسب العملة ============
-        $generalQ = Db::table('finance_finance_invoices')
+        $general = Db::table('finance_finance_invoices')
             ->selectRaw("
                 currency,
                 COUNT(*) as total_count,
@@ -115,26 +86,26 @@ class Invoices extends Controller
                 SUM(CASE WHEN type = 'payment' THEN 1 ELSE 0 END) as payment_count,
                 SUM(CASE WHEN type = 'receipt' THEN 1 ELSE 0 END) as receipt_count
             ")
-            ->groupBy('currency');
-        $applyFilters($generalQ);
-        $general = $generalQ->get()->keyBy('currency');
+            ->groupBy('currency')
+            ->get()
+            ->keyBy('currency');
 
-        $zero = (object) [
+        $dollar = $general->get('dollar', (object) [
             'total_count' => 0, 'total_amount' => 0,
             'total_payment' => 0, 'total_receipt' => 0,
             'payment_count' => 0, 'receipt_count' => 0,
-        ];
+        ]);
 
-        $dollar = $general->get('dollar', $zero);
-        $syrian = $general->get('syrian', $zero);
+        $syrian = $general->get('syrian', (object) [
+            'total_count' => 0, 'total_amount' => 0,
+            'total_payment' => 0, 'total_receipt' => 0,
+            'payment_count' => 0, 'receipt_count' => 0,
+        ]);
 
         // ============ 2. إحصائيات حسب model_type + العملة ============
-        $modelTypeQ = Db::table('finance_finance_types')
-            ->leftJoin('finance_finance_invoices', function ($join) use ($filters) {
+        $modelTypeStats = Db::table('finance_finance_types')
+            ->leftJoin('finance_finance_invoices', function ($join) {
                 $join->on('finance_finance_invoices.type_id', '=', 'finance_finance_types.id');
-                if (!empty($filters['currency'])) {
-                    $join->where('finance_finance_invoices.currency', '=', $filters['currency']);
-                }
             })
             ->selectRaw("
                 MIN(finance_finance_types.id) as id,
@@ -144,29 +115,30 @@ class Invoices extends Controller
                 COALESCE(SUM(CASE WHEN finance_finance_invoices.type = 'payment' THEN finance_finance_invoices.amount ELSE 0 END), 0) as total_payment,
                 COALESCE(SUM(CASE WHEN finance_finance_invoices.type = 'receipt' THEN finance_finance_invoices.amount ELSE 0 END), 0) as total_receipt
             ")
-            ->groupBy('finance_finance_types.name', 'finance_finance_invoices.currency');
-
-        if (!empty($filters['type_id'])) {
-            $modelTypeQ->where('finance_finance_types.id', $filters['type_id']);
-        }
-
-        $modelTypeStats = $modelTypeQ->orderBy('finance_finance_types.name')->get();
+            ->groupBy(
+                'finance_finance_types.name',
+                'finance_finance_invoices.currency'
+            )
+            ->orderBy('finance_finance_types.name')
+            ->get();
 
         $modelTypeGrouped = [];
+
         foreach ($modelTypeStats as $stat) {
             $key = $stat->name;
+
             if (!isset($modelTypeGrouped[$key])) {
                 $modelTypeGrouped[$key] = [
-                    'id'                      => $stat->id,
-                    'name'                    => $stat->name,
-                    'dollar_payment'          => 0,
-                    'dollar_receipt'          => 0,
-                    'syrian_payment'          => 0,
-                    'syrian_receipt'          => 0,
-                    'dollar_count'            => 0,
-                    'syrian_count'            => 0,
-                    'dollar_budget'           => 0,
-                    'syrian_budget'           => 0,
+                    'id'             => $stat->id,
+                    'name'           => $stat->name,
+                    'dollar_payment' => 0,
+                    'dollar_receipt' => 0,
+                    'syrian_payment' => 0,
+                    'syrian_receipt' => 0,
+                    'dollar_count'   => 0,
+                    'syrian_count'   => 0,
+                    'dollar_budget'  => 0,
+                    'syrian_budget'  => 0,
                     'dollar_budget_remaining' => 0,
                     'syrian_budget_remaining' => 0,
                 ];
@@ -183,28 +155,37 @@ class Invoices extends Controller
             }
         }
 
-        // ============ 3. إحصائيات الميزانيات ============
-        $budgetQ = Db::table('finance_finance_budgets')
+        // ============ 2-b. إحصائيات الميزانيات ============
+        $budgetStats = Db::table('finance_finance_budgets')
             ->join('finance_finance_types', 'finance_finance_budgets.type_id', '=', 'finance_finance_types.id')
             ->selectRaw("
                 finance_finance_types.name,
                 finance_finance_budgets.currency,
                 COALESCE(SUM(finance_finance_budgets.amount), 0) as total_budget
             ")
-            ->groupBy('finance_finance_types.name', 'finance_finance_budgets.currency');
-
-        if (!empty($filters['type_id']))  $budgetQ->where('finance_finance_budgets.type_id', $filters['type_id']);
-        if (!empty($filters['currency'])) $budgetQ->where('finance_finance_budgets.currency', $filters['currency']);
+            ->groupBy(
+                'finance_finance_types.name',
+                'finance_finance_budgets.currency'
+            )
+            ->get();
 
         $budgetGrouped = [];
-        foreach ($budgetQ->get() as $b) {
-            if (!isset($budgetGrouped[$b->name])) {
-                $budgetGrouped[$b->name] = ['dollar_budget' => 0, 'syrian_budget' => 0];
+        foreach ($budgetStats as $b) {
+            $key = $b->name;
+            if (!isset($budgetGrouped[$key])) {
+                $budgetGrouped[$key] = [
+                    'dollar_budget' => 0,
+                    'syrian_budget' => 0,
+                ];
             }
-            if ($b->currency === 'dollar')     $budgetGrouped[$b->name]['dollar_budget'] = (float) $b->total_budget;
-            elseif ($b->currency === 'syrian') $budgetGrouped[$b->name]['syrian_budget'] = (float) $b->total_budget;
+            if ($b->currency === 'dollar') {
+                $budgetGrouped[$key]['dollar_budget'] = (float) $b->total_budget;
+            } elseif ($b->currency === 'syrian') {
+                $budgetGrouped[$key]['syrian_budget'] = (float) $b->total_budget;
+            }
         }
 
+        // دمج الميزانيات
         foreach ($modelTypeGrouped as &$item) {
             $b = $budgetGrouped[$item['name']] ?? ['dollar_budget' => 0, 'syrian_budget' => 0];
             $item['dollar_budget'] = $b['dollar_budget'];
@@ -222,15 +203,19 @@ class Invoices extends Controller
             'Çapxaneya Jîndar'    => 2,
             'terzixane'           => 3,
         ];
+
         usort($modelTypeGrouped, function ($a, $b) use ($customOrder) {
             $aOrder = $customOrder[$a['name']] ?? 999;
             $bOrder = $customOrder[$b['name']] ?? 999;
-            if ($aOrder !== $bOrder) return $aOrder <=> $bOrder;
+
+            if ($aOrder !== $bOrder) {
+                return $aOrder <=> $bOrder;
+            }
             return $a['name'] <=> $b['name'];
         });
 
-        // ============ 4. التوزيع الشهري (للرسوم البيانية) ============
-        $monthlyDistQ = Db::table('finance_finance_invoices')
+        // ============ 3. التوزيع الشهري (للرسوم البيانية فقط) ============
+        $monthlyStats = Db::table('finance_finance_invoices')
             ->join('finance_finance_months', 'finance_finance_invoices.month_id', '=', 'finance_finance_months.id')
             ->selectRaw("
                 finance_finance_months.id as month_id,
@@ -239,63 +224,61 @@ class Invoices extends Controller
                 SUM(CASE WHEN finance_finance_invoices.type = 'payment' THEN finance_finance_invoices.amount ELSE 0 END) as payment,
                 SUM(CASE WHEN finance_finance_invoices.type = 'receipt' THEN finance_finance_invoices.amount ELSE 0 END) as receipt
             ")
-            ->groupBy('finance_finance_months.id', 'finance_finance_months.name', 'finance_finance_invoices.currency');
-        $applyFilters($monthlyDistQ);
-        $monthlyStats = $monthlyDistQ->orderBy('finance_finance_months.id')->get();
+            ->groupBy(
+                'finance_finance_months.id',
+                'finance_finance_months.name',
+                'finance_finance_invoices.currency'
+            )
+            ->orderBy('finance_finance_months.id')
+            ->get();
 
         $months   = $monthlyStats->pluck('month_name', 'month_id')->unique()->values()->toArray();
         $monthIds = $monthlyStats->pluck('month_id')->unique()->sort()->values()->toArray();
 
-        $dollarMonthlyPayments = $dollarMonthlyReceipts = $syrianMonthlyPayments = $syrianMonthlyReceipts = [];
+        $dollarMonthlyPayments = [];
+        $dollarMonthlyReceipts = [];
+        $syrianMonthlyPayments = [];
+        $syrianMonthlyReceipts = [];
+
         foreach ($monthIds as $mid) {
             $dRow = $monthlyStats->firstWhere(fn($r) => $r->month_id == $mid && $r->currency === 'dollar');
             $sRow = $monthlyStats->firstWhere(fn($r) => $r->month_id == $mid && $r->currency === 'syrian');
+
             $dollarMonthlyPayments[] = $dRow ? (float) $dRow->payment : 0;
             $dollarMonthlyReceipts[] = $dRow ? (float) $dRow->receipt : 0;
             $syrianMonthlyPayments[] = $sRow ? (float) $sRow->payment : 0;
             $syrianMonthlyReceipts[] = $sRow ? (float) $sRow->receipt : 0;
         }
 
-        // ============ 5. أعلى المعاملات ============
-        $topDollar = ($filters['currency'] === 'syrian')
-            ? collect()
-            : Invoice::where('currency', 'dollar')
-                ->when(!empty($filters['type_id']), fn($q) => $q->where('type_id', $filters['type_id']))
-                ->orderBy('amount', 'desc')
-                ->take(5)->get();
+        // ============ 4. أعلى المعاملات ============
+        $topDollar = Invoice::where('currency', 'dollar')->orderBy('amount', 'desc')->take(5)->get();
+        $topSyrian = Invoice::where('currency', 'syrian')->orderBy('amount', 'desc')->take(5)->get();
 
-        $topSyrian = ($filters['currency'] === 'dollar')
-            ? collect()
-            : Invoice::where('currency', 'syrian')
-                ->when(!empty($filters['type_id']), fn($q) => $q->where('type_id', $filters['type_id']))
-                ->orderBy('amount', 'desc')
-                ->take(5)->get();
+        // ============ 5. آخر المعاملات ============
+        $recentInvoices = Invoice::orderBy('created_at', 'desc')->take(10)->get();
 
-        // ============ 6. آخر المعاملات ============
-        $recentQ = Invoice::orderBy('created_at', 'desc')
-            ->when(!empty($filters['type_id']), fn($q) => $q->where('type_id', $filters['type_id']))
-            ->when(!empty($filters['currency']), fn($q) => $q->where('currency', $filters['currency']));
-        $recentInvoices = $recentQ->take(10)->get();
-
-        // ============ 7. مجموع الميزانيات ============
-        $totalDollarBudget = $totalSyrianBudget = 0;
+        // ============ 6. مجموع الميزانيات ============
+        $totalDollarBudget = 0;
+        $totalSyrianBudget = 0;
         foreach ($modelTypeGrouped as $item) {
             $totalDollarBudget += $item['dollar_budget'];
             $totalSyrianBudget += $item['syrian_budget'];
         }
 
-        // ============ 8. الشهر الفعّال (status = true) ============
-        $activeMonth = Db::table('finance_finance_months')->where('status', true)->first();
+        // ============ 7. الشهر الفعّال (status = true) ============
+        $activeMonth = Db::table('finance_finance_months')
+            ->where('status', true)
+            ->first();
 
-        $activeMonthStats  = [];
-        $activeMonthName   = null;
+        $activeMonthStats = [];
+        $activeMonthName = null;
         $activeMonthDollar = (object) ['total_payment' => 0, 'total_receipt' => 0];
         $activeMonthSyrian = (object) ['total_payment' => 0, 'total_receipt' => 0];
 
         if ($activeMonth) {
             $activeMonthName = $activeMonth->name;
 
-            $activeQ = Db::table('finance_finance_types')
+            $activeRows = Db::table('finance_finance_types')
                 ->leftJoin('finance_finance_invoices', function ($join) use ($activeMonth) {
                     $join->on('finance_finance_invoices.type_id', '=', 'finance_finance_types.id')
                          ->where('finance_finance_invoices.month_id', '=', $activeMonth->id);
@@ -307,13 +290,15 @@ class Invoices extends Controller
                     COALESCE(SUM(CASE WHEN finance_finance_invoices.type = 'payment' THEN finance_finance_invoices.amount ELSE 0 END), 0) as total_payment,
                     COALESCE(SUM(CASE WHEN finance_finance_invoices.type = 'receipt' THEN finance_finance_invoices.amount ELSE 0 END), 0) as total_receipt
                 ")
-                ->groupBy('finance_finance_types.name', 'finance_finance_invoices.currency');
-
-            if (!empty($filters['type_id']))  $activeQ->where('finance_finance_types.id', $filters['type_id']);
-            if (!empty($filters['currency'])) $activeQ->where('finance_finance_invoices.currency', $filters['currency']);
+                ->groupBy(
+                    'finance_finance_types.name',
+                    'finance_finance_invoices.currency'
+                )
+                ->orderBy('finance_finance_types.name')
+                ->get();
 
             $activeGrouped = [];
-            foreach ($activeQ->orderBy('finance_finance_types.name')->get() as $row) {
+            foreach ($activeRows as $row) {
                 $key = $row->name;
                 if (!isset($activeGrouped[$key])) {
                     $activeGrouped[$key] = [
@@ -353,7 +338,8 @@ class Invoices extends Controller
             'totalReceipts' => $dollar->total_receipt + $syrian->total_receipt,
             'paymentCount'  => $dollar->payment_count + $syrian->payment_count,
             'receiptCount'  => $dollar->receipt_count + $syrian->receipt_count,
-            'balance'       => ($dollar->total_receipt + $syrian->total_receipt) - ($dollar->total_payment + $syrian->total_payment),
+            'balance'       => ($dollar->total_receipt + $syrian->total_receipt)
+                             - ($dollar->total_payment + $syrian->total_payment),
 
             // model_type
             'modelTypeStats' => $modelTypeGrouped,
@@ -375,14 +361,10 @@ class Invoices extends Controller
             'syrianMonthlyPayments'  => $syrianMonthlyPayments,
             'syrianMonthlyReceipts'  => $syrianMonthlyReceipts,
 
-            // top / recent
+            // top
             'topDollar'      => $topDollar,
             'topSyrian'      => $topSyrian,
             'recentInvoices' => $recentInvoices,
-
-            // فلترة
-            'filters'     => $filters,
-            'typeOptions' => ModelType::get(),
         ];
     }
 
@@ -404,7 +386,7 @@ class Invoices extends Controller
 
     public function onFilterReports()
     {
-        $year_id  = post('year_id');
+        $year_id = post('year_id');
         $month_id = post('month_id');
         $currency = post('currency');
 
@@ -413,11 +395,11 @@ class Invoices extends Controller
             return;
         }
 
-        $invoices = Invoice::with(['model_type', 'month', 'year'])
-            ->where('year_id', $year_id)
-            ->where('month_id', $month_id)
-            ->where('currency', $currency)
-            ->get();
+        $query = Invoice::with(['model_type', 'month', 'year']);
+        $invoices = $query->where('year_id', $year_id)
+                          ->where('month_id', $month_id)
+                          ->where('currency', $currency)
+                          ->get();
 
         $this->vars['invoices'] = $invoices;
 
@@ -425,29 +407,32 @@ class Invoices extends Controller
             'total_invoices' => $invoices->count(),
             'total_payments' => 0,
             'total_receipts' => 0,
-            'balance'        => 0,
-            'model_types'    => []
+            'balance' => 0,
+            'model_types' => []
         ];
 
         $groupedByModelType = [];
 
         foreach ($invoices as $invoice) {
             $typeName = $invoice->model_type->name ?? 'غير محدد';
-            $typeId   = $invoice->model_type->id   ?? 0;
-            $type     = $invoice->type;
-            $amount   = (float) $invoice->amount;
+            $typeId = $invoice->model_type->id ?? 0;
+            $type = $invoice->type;
+            $amount = (float) $invoice->amount;
 
             if ($type == 'payment') {
                 $statistics['total_payments'] += $amount;
-            } elseif ($type == 'receipt') {
+            } else if ($type == 'receipt') {
                 $statistics['total_receipts'] += $amount;
             }
 
             $key = $typeId . '_' . $typeName;
             if (!isset($groupedByModelType[$key])) {
                 $groupedByModelType[$key] = [
-                    'id' => $typeId, 'name' => $typeName, 'type' => $type,
-                    'count' => 0, 'total' => 0
+                    'id' => $typeId,
+                    'name' => $typeName,
+                    'type' => $type,
+                    'count' => 0,
+                    'total' => 0
                 ];
             }
             $groupedByModelType[$key]['count']++;
@@ -457,15 +442,18 @@ class Invoices extends Controller
         $statistics['model_types'] = array_values($groupedByModelType);
 
         usort($statistics['model_types'], function ($a, $b) {
-            if ($a['type'] == $b['type']) return $a['name'] <=> $b['name'];
+            if ($a['type'] == $b['type']) {
+                return $a['name'] <=> $b['name'];
+            }
             return $a['type'] == 'payment' ? -1 : 1;
         });
 
         $statistics['balance'] = $statistics['total_receipts'] - $statistics['total_payments'];
+
         $this->vars['statistics'] = $statistics;
 
         return [
-            '#body_table'           => $this->makePartial('table', ['invoices' => $invoices, 'currency' => $currency == 'dollar' ? '$' : 'ل.س']),
+            '#body_table' => $this->makePartial('table', ['invoices' => $invoices, 'currency' => $currency == 'dollar' ? '$' : 'ل.س']),
             '#statistics-container' => $this->makePartial('statistics', ['statistics' => $statistics, 'currency' => $currency == 'dollar' ? '$' : 'ل.س']),
         ];
     }

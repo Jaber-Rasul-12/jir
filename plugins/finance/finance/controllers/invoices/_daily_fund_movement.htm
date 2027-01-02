@@ -6,687 +6,283 @@
     <title>Panela Amarên Malî</title>
     <style>
         /* ============ RTL GLOBAL RESET ============ */
-        * {
-            margin: 0;
-            padding: 0;
-            box-sizing: border-box;
-        }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
 
         body {
             font-family: 'Segoe UI', Tahoma, Arial, sans-serif;
             background: #f7fafc;
-            direction: rtl;
-            text-align: right;
-            line-height: 1.5;
-            color: #2d3748;
+            direction: rtl; text-align: right; line-height: 1.5; color: #2d3748;
         }
 
-        /* ============ Dashboard Container ============ */
-        .finance-dashboard {
-            padding: 20px;
-            max-width: 1400px;
-            margin: 0 auto;
-        }
+        .finance-dashboard { padding: 20px; max-width: 1400px; margin: 0 auto; }
 
-        .dashboard-header {
-            margin-bottom: 25px;
-        }
-
+        .dashboard-header { margin-bottom: 25px; }
         .dashboard-header h2 {
-            margin: 0;
-            font-size: 26px;
-            font-weight: 700;
-            color: #2d3748;
-            display: flex;
-            align-items: center;
-            gap: 10px;
+            margin: 0; font-size: 26px; font-weight: 700; color: #2d3748;
+            display: flex; align-items: center; gap: 10px;
         }
+        .dashboard-header h2 i { color: #667eea; margin-left: 10px; }
+        .text-muted { color: #718096; font-size: 14px; }
 
-        .dashboard-header h2 i {
-            color: #667eea;
-            margin-left: 10px;
-        }
-
-        .text-muted {
-            color: #718096;
-            font-size: 14px;
-        }
-
-        /* ============ Print Toolbar ============ */
-        .print-toolbar {
-            margin-bottom: 20px;
-            text-align: right;
-        }
-
+        .print-toolbar { margin-bottom: 20px; text-align: right; }
         .btn-print {
             background: linear-gradient(135deg, #667eea, #764ba2);
-            color: #fff;
-            border: none;
-            padding: 12px 28px;
-            border-radius: 10px;
-            font-size: 15px;
-            font-weight: 700;
-            cursor: pointer;
-            display: inline-flex;
-            align-items: center;
-            gap: 8px;
+            color: #fff; border: none; padding: 12px 28px; border-radius: 10px;
+            font-size: 15px; font-weight: 700; cursor: pointer;
+            display: inline-flex; align-items: center; gap: 8px;
             box-shadow: 0 4px 14px rgba(102, 126, 234, 0.4);
             transition: transform 0.2s, box-shadow 0.2s;
         }
+        .btn-print:hover { transform: translateY(-2px); box-shadow: 0 8px 22px rgba(102, 126, 234, 0.55); }
 
-        .btn-print:hover {
-            transform: translateY(-2px);
-            box-shadow: 0 8px 22px rgba(102, 126, 234, 0.55);
-        }
-
-        /* ============ Section Titles ============ */
         .section-title {
-            font-size: 18px;
-            font-weight: 700;
-            color: #2d3748;
-            margin: 30px 0 15px;
-            padding-bottom: 10px;
+            font-size: 18px; font-weight: 700; color: #2d3748;
+            margin: 30px 0 15px; padding-bottom: 10px;
             border-bottom: 2px solid #edf2f7;
-            display: flex;
-            align-items: center;
-            gap: 10px;
+            display: flex; align-items: center; gap: 10px;
         }
-
-        .section-title i {
-            color: #667eea;
-            font-size: 20px;
-        }
-
-        .section-title-dollar {
-            border-bottom-color: #38a169;
-            color: #276749;
-        }
-
+        .section-title i { color: #667eea; font-size: 20px; }
+        .section-title-dollar { border-bottom-color: #38a169; color: #276749; }
         .section-title-dollar i { color: #38a169; }
-
-        .section-title-syrian {
-            border-bottom-color: #3182ce;
-            color: #2c5282;
-        }
-
+        .section-title-syrian { border-bottom-color: #3182ce; color: #2c5282; }
         .section-title-syrian i { color: #3182ce; }
 
-        /* ============ KPI Grids ============ */
         .kpi-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-            gap: 20px;
-            margin-bottom: 25px;
+            display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+            gap: 20px; margin-bottom: 25px;
         }
-
-        .kpi-grid-4 {
-            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-        }
+        .kpi-grid-4 { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
 
         .kpi-card {
-            background: #fff;
-            border-radius: 12px;
-            padding: 22px;
-            display: flex;
-            align-items: center;
-            gap: 16px;
+            background: #fff; border-radius: 12px; padding: 22px;
+            display: flex; align-items: center; gap: 16px;
             box-shadow: 0 2px 12px rgba(0, 0, 0, 0.06);
             transition: transform 0.25s, box-shadow 0.25s;
-            border-right: 4px solid transparent;
-            border-left: none;
+            border-right: 4px solid transparent; border-left: none;
         }
-
-        .kpi-card:hover {
-            transform: translateY(-4px);
-            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.1);
-        }
-
+        .kpi-card:hover { transform: translateY(-4px); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.1); }
         .kpi-primary { border-right-color: #667eea; }
         .kpi-danger  { border-right-color: #e53e3e; }
         .kpi-success { border-right-color: #38a169; }
         .kpi-info    { border-right-color: #3182ce; }
 
         .kpi-icon {
-            width: 60px;
-            height: 60px;
-            border-radius: 14px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-size: 26px;
-            color: #fff;
-            flex-shrink: 0;
+            width: 60px; height: 60px; border-radius: 14px;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 26px; color: #fff; flex-shrink: 0;
         }
-
         .kpi-primary .kpi-icon { background: linear-gradient(135deg, #667eea, #764ba2); }
         .kpi-danger  .kpi-icon { background: linear-gradient(135deg, #f56565, #e53e3e); }
         .kpi-success .kpi-icon { background: linear-gradient(135deg, #48bb78, #38a169); }
         .kpi-info    .kpi-icon { background: linear-gradient(135deg, #4299e1, #3182ce); }
 
         .kpi-body { flex: 1; min-width: 0; text-align: right; }
-
         .kpi-label {
-            display: block;
-            font-size: 12px;
-            text-transform: uppercase;
-            letter-spacing: 0.5px;
-            color: #718096;
-            margin-bottom: 4px;
-            font-weight: 600;
+            display: block; font-size: 12px; text-transform: uppercase;
+            letter-spacing: 0.5px; color: #718096; margin-bottom: 4px; font-weight: 600;
         }
+        .kpi-value { margin: 0; font-size: 26px; font-weight: 800; color: #1a202c; line-height: 1.2; }
+        .kpi-sub { font-size: 12px; color: #a0aec0; }
 
-        .kpi-value {
-            margin: 0;
-            font-size: 26px;
-            font-weight: 800;
-            color: #1a202c;
-            line-height: 1.2;
-        }
-
-        .kpi-sub {
-            font-size: 12px;
-            color: #a0aec0;
-        }
-
-        /* ============ Finance Card ============ */
         .finance-card {
-            background: #fff;
-            border-radius: 12px;
+            background: #fff; border-radius: 12px;
             box-shadow: 0 2px 12px rgba(0, 0, 0, 0.06);
-            margin-bottom: 25px;
-            overflow: hidden;
+            margin-bottom: 25px; overflow: hidden;
         }
-
         .finance-card .card-header {
-            padding: 18px 24px;
-            border-bottom: 2px solid #f7fafc;
-            background: transparent;
+            padding: 18px 24px; border-bottom: 2px solid #f7fafc; background: transparent;
         }
-
         .finance-card .card-header h4 {
-            margin: 0;
-            font-size: 16px;
-            font-weight: 700;
-            color: #2d3748;
-            display: flex;
-            align-items: center;
-            gap: 8px;
+            margin: 0; font-size: 16px; font-weight: 700; color: #2d3748;
+            display: flex; align-items: center; gap: 8px;
         }
+        .finance-card .card-header h4 i { color: #667eea; margin-left: 8px; }
+        .finance-card .card-body { padding: 20px 24px; }
 
-        .finance-card .card-header h4 i {
-            color: #667eea;
-            margin-left: 8px;
-        }
+        .currency-dollar { border-top: 4px solid #38a169; }
+        .currency-syrian { border-top: 4px solid #3182ce; }
 
-        .finance-card .card-body {
-            padding: 20px 24px;
-        }
-
-        /* ============ Currency Highlight Cards ============ */
-        .currency-dollar {
-            border-top: 4px solid #38a169;
-        }
-
-        .currency-syrian {
-            border-top: 4px solid #3182ce;
-        }
-
-        /* ============ Mini Stats ============ */
         .mini-stat {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            padding: 12px 0;
-            border-bottom: 1px dashed #edf2f7;
+            display: flex; justify-content: space-between; align-items: center;
+            padding: 12px 0; border-bottom: 1px dashed #edf2f7;
         }
-
         .mini-stat:last-child { border-bottom: none; }
-
-        .mini-label {
-            font-size: 14px;
-            color: #718096;
-            font-weight: 500;
-        }
-
-        .mini-value {
-            font-size: 20px;
-            font-weight: 700;
-        }
+        .mini-label { font-size: 14px; color: #718096; font-weight: 500; }
+        .mini-value { font-size: 20px; font-weight: 700; }
 
         .text-danger  { color: #e53e3e !important; }
         .text-success { color: #38a169 !important; }
         .text-right   { text-align: right; }
         .border-top   { border-top: 2px solid #edf2f7; }
 
-        /* ============ Badges ============ */
         .badge {
-            display: inline-block;
-            padding: 5px 10px;
-            font-size: 11px;
-            font-weight: 600;
-            border-radius: 6px;
-            text-transform: uppercase;
+            display: inline-block; padding: 5px 10px; font-size: 11px;
+            font-weight: 600; border-radius: 6px; text-transform: uppercase;
         }
-
         .badge-danger  { background: #fed7d7; color: #c53030; }
         .badge-success { background: #c6f6d5; color: #276749; }
         .badge-light   { background: #edf2f7; color: #4a5568; }
 
-        /* ============ Top List ============ */
-        .top-list {
-            list-style: none;
-            margin: 0;
-            padding: 0;
-        }
-
+        .top-list { list-style: none; margin: 0; padding: 0; }
         .top-list li {
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            padding: 12px 24px;
-            border-bottom: 1px solid #edf2f7;
-            font-size: 14px;
+            display: flex; align-items: center; gap: 10px;
+            padding: 12px 24px; border-bottom: 1px solid #edf2f7; font-size: 14px;
         }
-
         .top-list li:last-child { border-bottom: none; }
         .top-list li:hover { background: #f7fafc; }
+        .flex-1 { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-        .flex-1 {
-            flex: 1;
-            overflow: hidden;
-            text-overflow: ellipsis;
-            white-space: nowrap;
-        }
-
-        /* ================================================================
-           REPORT TABLE — RTL PROFESSIONAL DESIGN
-           ================================================================ */
         .report-table {
-            margin: 0;
-            font-size: 14px;
-            width: 100%;
-            border-collapse: separate;
-            border-spacing: 0;
-            direction: rtl;
-            table-layout: auto;
+            margin: 0; font-size: 14px; width: 100%;
+            border-collapse: separate; border-spacing: 0;
+            direction: rtl; table-layout: auto;
         }
-
         .report-table thead th {
-            background: #f7fafc;
-            font-weight: 700;
-            color: #4a5568;
-            font-size: 11px;
-            text-transform: uppercase;
-            letter-spacing: 0.6px;
-            padding: 12px 14px;
-            border: none;
-            border-bottom: 2px solid #e2e8f0;
-            white-space: nowrap;
-            text-align: center;
+            background: #f7fafc; font-weight: 700; color: #4a5568;
+            font-size: 11px; text-transform: uppercase; letter-spacing: 0.6px;
+            padding: 12px 14px; border: none; border-bottom: 2px solid #e2e8f0;
+            white-space: nowrap; text-align: center;
         }
-
-        .report-table thead th.text-right {
-            text-align: left;
-        }
-
+        .report-table thead th.text-right { text-align: left; }
         .report-table tbody td {
-            padding: 12px 14px;
-            vertical-align: middle;
-            border-bottom: 1px solid #edf2f7;
-            background: #fff;
-            text-align: center;
+            padding: 12px 14px; vertical-align: middle;
+            border-bottom: 1px solid #edf2f7; background: #fff; text-align: center;
         }
-
-        .report-table tbody td.text-right {
-            text-align: left;
-        }
-
-        .report-table tbody tr:hover td {
-            background: #f7fafc;
-        }
-
-        .report-table .col-base {
-            background: #fafbfc;
-        }
-
-        .report-table tbody tr:hover .col-base {
-            background: #f0f2f5;
-        }
+        .report-table tbody td.text-right { text-align: left; }
+        .report-table tbody tr:hover td { background: #f7fafc; }
+        .report-table .col-base { background: #fafbfc; }
+        .report-table tbody tr:hover .col-base { background: #f0f2f5; }
 
         .report-table .col-dollar-head {
             background: linear-gradient(135deg, #38a169 0%, #2f855a 100%) !important;
-            color: #fff !important;
-            font-size: 12px !important;
-            font-weight: 800 !important;
-            letter-spacing: 0.8px;
-            border-bottom: 3px solid #276749 !important;
-            border-right: 2px solid #fff !important;
-            border-left: 2px solid #fff !important;
+            color: #fff !important; font-size: 12px !important; font-weight: 800 !important;
+            letter-spacing: 0.8px; border-bottom: 3px solid #276749 !important;
+            border-right: 2px solid #fff !important; border-left: 2px solid #fff !important;
         }
-
         .report-table .col-syrian-head {
             background: linear-gradient(135deg, #3182ce 0%, #2b6cb0 100%) !important;
-            color: #fff !important;
-            font-size: 12px !important;
-            font-weight: 800 !important;
-            letter-spacing: 0.8px;
-            border-bottom: 3px solid #2c5282 !important;
-            border-right: 2px solid #fff !important;
-            border-left: 2px solid #fff !important;
+            color: #fff !important; font-size: 12px !important; font-weight: 800 !important;
+            letter-spacing: 0.8px; border-bottom: 3px solid #2c5282 !important;
+            border-right: 2px solid #fff !important; border-left: 2px solid #fff !important;
         }
-
         .report-table thead th.col-dollar {
-            background: #e6fffa !important;
-            color: #234e52 !important;
-            border-bottom: 2px solid #38a169 !important;
-            border-right: 1px solid #c6f6d5 !important;
+            background: #e6fffa !important; color: #234e52 !important;
+            border-bottom: 2px solid #38a169 !important; border-right: 1px solid #c6f6d5 !important;
         }
-
         .report-table thead th.col-syrian {
-            background: #ebf8ff !important;
-            color: #2a4365 !important;
-            border-bottom: 2px solid #3182ce !important;
-            border-right: 1px solid #bee3f8 !important;
+            background: #ebf8ff !important; color: #2a4365 !important;
+            border-bottom: 2px solid #3182ce !important; border-right: 1px solid #bee3f8 !important;
         }
+        .report-table thead th.col-dollar:last-of-type { border-left: 3px solid #38a169 !important; }
+        .report-table thead th.col-syrian:last-of-type { border-left: 2px solid #3182ce !important; }
 
-        .report-table thead th.col-dollar:last-of-type {
-            border-left: 3px solid #38a169 !important;
-        }
-
-        .report-table thead th.col-syrian:last-of-type {
-            border-left: 2px solid #3182ce !important;
-        }
-
-        .report-table tbody td.col-dollar {
-            background: #f0fff4;
-            border-right: 1px solid #e6fffa;
-        }
-
-        .report-table tbody tr:hover td.col-dollar {
-            background: #e6fffa;
-        }
-
-        .report-table tbody td.col-syrian {
-            background: #ebf8ff;
-            border-right: 1px solid #e6f7ff;
-        }
-
-        .report-table tbody tr:hover td.col-syrian {
-            background: #e0f2fe;
-        }
-
+        .report-table tbody td.col-dollar { background: #f0fff4; border-right: 1px solid #e6fffa; }
+        .report-table tbody tr:hover td.col-dollar { background: #e6fffa; }
+        .report-table tbody td.col-syrian { background: #ebf8ff; border-right: 1px solid #e6f7ff; }
+        .report-table tbody tr:hover td.col-syrian { background: #e0f2fe; }
         .report-table tbody td.col-dollar:nth-child(4),
-        .report-table tfoot td.col-dollar:nth-child(4) {
-            border-left: 3px solid #38a169 !important;
-        }
+        .report-table tfoot td.col-dollar:nth-child(4) { border-left: 3px solid #38a169 !important; }
 
-        .report-table tfoot tr {
-            background: #1a202c !important;
-        }
-
+        .report-table tfoot tr { background: #1a202c !important; }
         .report-table tfoot td {
-            padding: 14px !important;
-            font-weight: 800;
-            font-size: 13px;
-            border-top: 3px solid #2d3748 !important;
-            border-bottom: none !important;
-            text-align: center;
+            padding: 14px !important; font-weight: 800; font-size: 13px;
+            border-top: 3px solid #2d3748 !important; border-bottom: none !important; text-align: center;
         }
-
-        .report-table tfoot td.text-right {
-            text-align: left;
-        }
-
+        .report-table tfoot td.text-right { text-align: left; }
         .report-table tfoot td.col-base {
-            background: #1a202c !important;
-            color: #fff !important;
-            font-size: 14px;
-            letter-spacing: 0.5px;
-            text-transform: uppercase;
+            background: #1a202c !important; color: #fff !important;
+            font-size: 14px; letter-spacing: 0.5px; text-transform: uppercase;
         }
-
-        .report-table tfoot td.col-base:first-child {
-            border-right: 2px solid #4a5568 !important;
-        }
-        .report-table tfoot td.col-base:last-child {
-            border-left: 2px solid #4a5568 !important;
-        }
-
-        .report-table tfoot td.col-dollar {
-            background: #276749 !important;
-            color: #f0fff4 !important;
-            border-right: 1px solid #38a169 !important;
-        }
-
-        .report-table tfoot td.col-dollar:last-of-type {
-            border-left: 3px solid #38a169 !important;
-        }
-
-        .report-table tfoot td.col-syrian {
-            background: #2c5282 !important;
-            color: #ebf8ff !important;
-            border-right: 1px solid #3182ce !important;
-        }
-
-        .report-table tfoot td.col-syrian:last-of-type {
-            border-left: 2px solid #3182ce !important;
-        }
-
+        .report-table tfoot td.col-base:first-child { border-right: 2px solid #4a5568 !important; }
+        .report-table tfoot td.col-base:last-child { border-left: 2px solid #4a5568 !important; }
+        .report-table tfoot td.col-dollar { background: #276749 !important; color: #f0fff4 !important; border-right: 1px solid #38a169 !important; }
+        .report-table tfoot td.col-dollar:last-of-type { border-left: 3px solid #38a169 !important; }
+        .report-table tfoot td.col-syrian { background: #2c5282 !important; color: #ebf8ff !important; border-right: 1px solid #3182ce !important; }
+        .report-table tfoot td.col-syrian:last-of-type { border-left: 2px solid #3182ce !important; }
         .report-table tfoot td.col-dollar.text-danger { color: #feb2b2 !important; }
         .report-table tfoot td.col-dollar.text-success { color: #c6f6d5 !important; }
         .report-table tfoot td.col-syrian.text-danger { color: #feb2b2 !important; }
         .report-table tfoot td.col-syrian.text-success { color: #c6f6d5 !important; }
 
-        /* ============ Responsive ============ */
+        .report-table tbody td.budget-cell,
+        .report-table tfoot td.budget-cell {
+            background: #fffaf0 !important; font-weight: 600; color: #1a202c !important;
+        }
+        .report-table tbody tr:hover td.budget-cell { background: #feebc8 !important; }
+
+        .active-month-section {
+            border-top: 3px dashed #cbd5e0; padding-top: 20px; margin-top: 25px;
+        }
+        .active-month-title {
+            font-size: 16px; font-weight: 700; color: #2d3748;
+            margin-bottom: 15px; padding: 10px 14px;
+            background: linear-gradient(135deg, #edf2f7, #e2e8f0);
+            border-radius: 8px; display: flex; align-items: center; gap: 8px;
+        }
+
         @media (max-width: 992px) {
             .kpi-grid { grid-template-columns: repeat(2, 1fr); }
             .report-table { font-size: 12px; }
             .report-table th, .report-table td { padding: 8px 8px !important; }
         }
-
         @media (max-width: 768px) {
             .kpi-grid { grid-template-columns: 1fr; }
             .kpi-value { font-size: 22px; }
-
             .finance-card .table { font-size: 11px; }
             .finance-card .table th,
             .finance-card .table td { padding: 6px 6px; }
-
             .report-table thead th.col-dollar-head,
-            .report-table thead th.col-syrian-head {
-                font-size: 10px !important;
-                padding: 8px 6px !important;
-            }
-
+            .report-table thead th.col-syrian-head { font-size: 10px !important; padding: 8px 6px !important; }
             .report-table thead th.col-dollar,
-            .report-table thead th.col-syrian {
-                font-size: 9px !important;
-                padding: 6px 4px !important;
-            }
+            .report-table thead th.col-syrian { font-size: 9px !important; padding: 6px 4px !important; }
         }
 
-        /* ============ Budget Cell Highlight ============ */
-        .report-table tbody td.budget-cell,
-        .report-table tfoot td.budget-cell {
-            background: #fffaf0 !important;
-            font-weight: 600;
-            color: #1a202c !important;
-        }
-
-        .report-table tbody tr:hover td.budget-cell {
-            background: #feebc8 !important;
-        }
-
-        /* ============ Active Month Section ============ */
-        .active-month-section {
-            border-top: 3px dashed #cbd5e0;
-            padding-top: 20px;
-            margin-top: 25px;
-        }
-
-        .active-month-title {
-            font-size: 16px;
-            font-weight: 700;
-            color: #2d3748;
-            margin-bottom: 15px;
-            padding: 10px 14px;
-            background: linear-gradient(135deg, #edf2f7, #e2e8f0);
-            border-radius: 8px;
-            display: flex;
-            align-items: center;
-            gap: 8px;
-        }
-
-        /* ================================================================
-           PRINT — BOTH TABLES IN ONE PAGE
-           ================================================================ */
-               /* ================================================================
-           PRINT — BOTH TABLES IN ONE PAGE (NO OVERLAP)
-           ================================================================ */
         @media print {
-            /* إخفاء كل شيء أولاً */
-            body * {
-                visibility: hidden;
-                margin-top: 10px !important;
-            }
-
-            /* إظهار التقرير فقط */
-            .report-only,
-            .report-only * {
-                visibility: visible;
-            }
-
-            /* إزالة position: absolute لمنع التراكب */
+            body * { visibility: hidden; margin-top: 10px !important; }
+            .report-only, .report-only * { visibility: visible; }
             .report-only {
-                position: static !important;
-                margin: 0 !important;
-                padding: 0 !important;
-                width: 100% !important;
-                background: #fff !important;
-                box-shadow: none !important;
-                border: none !important;
-                border-radius: 0 !important;
-                display: block !important;
+                position: static !important; margin: 0 !important; padding: 0 !important;
+                width: 100% !important; background: #fff !important;
+                box-shadow: none !important; border: none !important;
+                border-radius: 0 !important; display: block !important;
             }
-
-            /* إخفاء العناصر غير المطلوبة */
-            .no-print,
-            .print-toolbar,
-            .dashboard-header,
-            .kpi-grid,
-            .section-title,
-            .row,
-            .finance-card:not(.report-only) {
-                display: none !important;
-            }
-
-            /* إخفاء رأس البطاقة */
-            .report-only .card-header {
-                display: none !important;
-            }
-
-            /* الجداول: خط صغير + padding ضيق */
+            .no-print, .print-toolbar, .dashboard-header, .kpi-grid,
+            .section-title, .row,
+            .finance-card:not(.report-only) { display: none !important; }
+            .report-only .card-header { display: none !important; }
             .report-table {
-                width: 100% !important;
-                margin: 0 0 6px 0 !important;
-                padding: 0 !important;
-                border-collapse: collapse !important;
-                font-size: 10px !important;
+                width: 100% !important; margin: 0 0 6px 0 !important; padding: 0 !important;
+                border-collapse: collapse !important; font-size: 10px !important;
                 page-break-inside: auto !important;
             }
-
-            .report-table thead th,
-            .report-table tbody td,
-            .report-table tfoot td {
-                padding: 4px 6px !important;
-                font-size: 10px !important;
-                line-height: 1.2 !important;
-                vertical-align: middle !important;
+            .report-table thead th, .report-table tbody td, .report-table tfoot td {
+                padding: 4px 6px !important; font-size: 10px !important;
+                line-height: 1.2 !important; vertical-align: middle !important;
             }
-
             .report-table thead th.col-dollar-head,
-            .report-table thead th.col-syrian-head {
-                font-size: 9px !important;
-                padding: 4px 4px !important;
-            }
-
+            .report-table thead th.col-syrian-head { font-size: 9px !important; padding: 4px 4px !important; }
             .report-table thead th.col-dollar,
-            .report-table thead th.col-syrian {
-                font-size: 8px !important;
-                padding: 3px 3px !important;
-            }
-
-            .report-table tfoot td {
-                padding: 5px 6px !important;
-                font-size: 10px !important;
-            }
-
-            /* منع انقسام الصفوف */
-            .report-table tr {
-                page-break-inside: avoid !important;
-                page-break-after: auto !important;
-            }
-
-            /* الحفاظ على الألوان */
+            .report-table thead th.col-syrian { font-size: 8px !important; padding: 3px 3px !important; }
+            .report-table tfoot td { padding: 5px 6px !important; font-size: 10px !important; }
+            .report-table tr { page-break-inside: avoid !important; page-break-after: auto !important; }
             .report-table * {
                 -webkit-print-color-adjust: exact !important;
-                print-color-adjust: exact !important;
-                color-adjust: exact !important;
+                print-color-adjust: exact !important; color-adjust: exact !important;
             }
-
-            .report-table .col-dollar-head {
-                background: linear-gradient(135deg, #38a169 0%, #2f855a 100%) !important;
-                color: #fff !important;
-            }
-
-            .report-table .col-syrian-head {
-                background: linear-gradient(135deg, #3182ce 0%, #2b6cb0 100%) !important;
-                color: #fff !important;
-            }
-
+            .report-table .col-dollar-head { background: linear-gradient(135deg, #38a169 0%, #2f855a 100%) !important; color: #fff !important; }
+            .report-table .col-syrian-head { background: linear-gradient(135deg, #3182ce 0%, #2b6cb0 100%) !important; color: #fff !important; }
             .report-table tbody td.col-dollar { background: #f0fff4 !important; }
             .report-table tbody td.col-syrian { background: #ebf8ff !important; }
             .report-table tbody td.col-base { background: #fafbfc !important; }
-
             .report-table tfoot td.col-dollar { background: #276749 !important; color: #f0fff4 !important; }
             .report-table tfoot td.col-syrian { background: #2c5282 !important; color: #ebf8ff !important; }
             .report-table tfoot td.col-base { background: #1a202c !important; color: #fff !important; }
-
             .report-table tbody td.budget-cell { background: #fffaf0 !important; }
             .report-table tfoot td.budget-cell { background: #276749 !important; color: #f0fff4 !important; }
-
-            /* قسم الشهر الفعّال */
-            .active-month-section {
-                page-break-inside: avoid !important;
-                page-break-before: auto !important;
-                margin-top: 8px !important;
-                padding-top: 8px !important;
-                display: block !important;
-                position: static !important;
-            }
-
-            .active-month-title {
-                background: #edf2f7 !important;
-                -webkit-print-color-adjust: exact !important;
-                print-color-adjust: exact !important;
-                font-size: 11px !important;
-                padding: 5px 8px !important;
-                margin-bottom: 6px !important;
-                display: block !important;
-            }
-
-            /* إعداد الصفحة */
-            @page {
-                margin: 0.3cm !important;
-                size: A4 landscape !important;
-            }
-
-            html, body {
-                margin-top: 10px !important;
-                padding: 0 !important;
-                height: auto !important;
-                overflow: visible !important;
-            }
+            .active-month-section { page-break-inside: avoid !important; page-break-before: auto !important; margin-top: 8px !important; padding-top: 8px !important; display: block !important; position: static !important; }
+            .active-month-title { background: #edf2f7 !important; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; font-size: 11px !important; padding: 5px 8px !important; margin-bottom: 6px !important; display: block !important; }
+            @page { margin: 0.3cm !important; size: A4 landscape !important; }
+            html, body { margin-top: 10px !important; padding: 0 !important; height: auto !important; overflow: visible !important; }
         }
     </style>
 </head>
@@ -749,7 +345,6 @@
                 <tbody>
                     <?php foreach ($modelTypeStats as $i => $stat): ?>
                         <?php
-                            // Pereyên mayî = Resmal (budget) + Hatin (receipt) - çûn (payment)
                             $syrianRemaining = $stat['syrian_budget'] + $stat['syrian_receipt'] - $stat['syrian_payment'];
                             $dollarRemaining = $stat['dollar_budget'] + $stat['dollar_receipt'] - $stat['dollar_payment'];
                         ?>
@@ -853,7 +448,6 @@
                     <tbody>
                         <?php foreach ($activeMonthStats as $i => $stat): ?>
                             <?php
-                                // Pereyên mayî = Hatin (receipt) - çûn (payment) فقط (بدون ميزانية)
                                 $aSyrianRemaining = $stat['syrian_receipt'] - $stat['syrian_payment'];
                                 $aDollarRemaining = $stat['dollar_receipt'] - $stat['dollar_payment'];
                             ?>
@@ -1065,116 +659,6 @@
         </div>
     </div>
 
-    <!-- ========== Mehê Niha ========== -->
-    <div class="section-title no-print">
-        <i class="wn-icon-calendar">📅</i> Amarên Mehê Niha
-    </div>
-
-    <div class="row no-print">
-        <div class="col-md-6">
-            <div class="finance-card currency-dollar">
-                <div class="card-header">
-                    <h4><i class="wn-icon-dollar">💵</i> Dolar ($)</h4>
-                </div>
-                <div class="card-body">
-                    <div class="mini-stat">
-                        <span class="mini-label">çûn</span>
-                        <span class="mini-value text-danger"><?= number_format($monthDollar->total_payment, 0, '.', ',') ?> $</span>
-                    </div>
-                    <div class="mini-stat">
-                        <span class="mini-label">Hatin</span>
-                        <span class="mini-value text-success"><?= number_format($monthDollar->total_receipt, 0, '.', ',') ?> $</span>
-                    </div>
-                    <div class="mini-stat border-top">
-                        <span class="mini-label">Cudahî</span>
-                        <span class="mini-value <?= ($monthDollar->total_receipt - $monthDollar->total_payment) >= 0 ? 'text-success' : 'text-danger' ?>">
-                            <?= number_format($monthDollar->total_receipt - $monthDollar->total_payment, 0, '.', ',') ?> $
-                        </span>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <div class="col-md-6">
-            <div class="finance-card currency-syrian">
-                <div class="card-header">
-                    <h4><i class="wn-icon-money">💷</i> Lîreya Sûrî (ل.س)</h4>
-                </div>
-                <div class="card-body">
-                    <div class="mini-stat">
-                        <span class="mini-label">çûn</span>
-                        <span class="mini-value text-danger"><?= number_format($monthSyrian->total_payment, 0, '.', ',') ?> ل.س</span>
-                    </div>
-                    <div class="mini-stat">
-                        <span class="mini-label">Hatin</span>
-                        <span class="mini-value text-success"><?= number_format($monthSyrian->total_receipt, 0, '.', ',') ?> ل.س</span>
-                    </div>
-                    <div class="mini-stat border-top">
-                        <span class="mini-label">Cudahî</span>
-                        <span class="mini-value <?= ($monthSyrian->total_receipt - $monthSyrian->total_payment) >= 0 ? 'text-success' : 'text-danger' ?>">
-                            <?= number_format($monthSyrian->total_receipt - $monthSyrian->total_payment, 0, '.', ',') ?> ل.س
-                        </span>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <!-- ========== Sala Niha ========== -->
-    <div class="section-title no-print">
-        <i class="wn-icon-calendar-o">📆</i> Amarên Sala <?= $currentYear ?>
-    </div>
-
-    <div class="row no-print">
-        <div class="col-md-6">
-            <div class="finance-card currency-dollar">
-                <div class="card-header">
-                    <h4><i class="wn-icon-dollar">💵</i> Dolar ($)</h4>
-                </div>
-                <div class="card-body">
-                    <div class="mini-stat">
-                        <span class="mini-label">çûn</span>
-                        <span class="mini-value text-danger"><?= number_format($yearDollar->total_payment, 0, '.', ',') ?> $</span>
-                    </div>
-                    <div class="mini-stat">
-                        <span class="mini-label">Hatin</span>
-                        <span class="mini-value text-success"><?= number_format($yearDollar->total_receipt, 0, '.', ',') ?> $</span>
-                    </div>
-                    <div class="mini-stat border-top">
-                        <span class="mini-label">Cudahî</span>
-                        <span class="mini-value <?= ($yearDollar->total_receipt - $yearDollar->total_payment) >= 0 ? 'text-success' : 'text-danger' ?>">
-                            <?= number_format($yearDollar->total_receipt - $yearDollar->total_payment, 0, '.', ',') ?> $
-                        </span>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <div class="col-md-6">
-            <div class="finance-card currency-syrian">
-                <div class="card-header">
-                    <h4><i class="wn-icon-money">💷</i> Lîreya Sûrî (ل.س)</h4>
-                </div>
-                <div class="card-body">
-                    <div class="mini-stat">
-                        <span class="mini-label">çûn</span>
-                        <span class="mini-value text-danger"><?= number_format($yearSyrian->total_payment, 0, '.', ',') ?> ل.س</span>
-                    </div>
-                    <div class="mini-stat">
-                        <span class="mini-label">Hatin</span>
-                        <span class="mini-value text-success"><?= number_format($yearSyrian->total_receipt, 0, '.', ',') ?> ل.س</span>
-                    </div>
-                    <div class="mini-stat border-top">
-                        <span class="mini-label">Cudahî</span>
-                        <span class="mini-value <?= ($yearSyrian->total_receipt - $yearSyrian->total_payment) >= 0 ? 'text-success' : 'text-danger' ?>">
-                            <?= number_format($yearSyrian->total_receipt - $yearSyrian->total_payment, 0, '.', ',') ?> ل.س
-                        </span>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
-
     <!-- ========== Chart: Dolar ========== -->
     <div class="finance-card currency-dollar no-print">
         <div class="card-header">
@@ -1278,22 +762,19 @@ document.addEventListener('DOMContentLoaded', function () {
                         data: <?= json_encode($dollarMonthlyPayments) ?>,
                         backgroundColor: 'rgba(229, 62, 62, 0.75)',
                         borderColor: 'rgba(229, 62, 62, 1)',
-                        borderWidth: 1,
-                        borderRadius: 6
+                        borderWidth: 1, borderRadius: 6
                     },
                     {
                         label: 'Hatin ($)',
                         data: <?= json_encode($dollarMonthlyReceipts) ?>,
                         backgroundColor: 'rgba(56, 161, 105, 0.75)',
                         borderColor: 'rgba(56, 161, 105, 1)',
-                        borderWidth: 1,
-                        borderRadius: 6
+                        borderWidth: 1, borderRadius: 6
                     }
                 ]
             },
             options: {
-                responsive: true,
-                maintainAspectRatio: false,
+                responsive: true, maintainAspectRatio: false,
                 plugins: {
                     legend: { position: 'top' },
                     tooltip: {
@@ -1322,22 +803,19 @@ document.addEventListener('DOMContentLoaded', function () {
                         data: <?= json_encode($syrianMonthlyPayments) ?>,
                         backgroundColor: 'rgba(229, 62, 62, 0.75)',
                         borderColor: 'rgba(229, 62, 62, 1)',
-                        borderWidth: 1,
-                        borderRadius: 6
+                        borderWidth: 1, borderRadius: 6
                     },
                     {
                         label: 'Hatin (ل.س)',
                         data: <?= json_encode($syrianMonthlyReceipts) ?>,
                         backgroundColor: 'rgba(56, 161, 105, 0.75)',
                         borderColor: 'rgba(56, 161, 105, 1)',
-                        borderWidth: 1,
-                        borderRadius: 6
+                        borderWidth: 1, borderRadius: 6
                     }
                 ]
             },
             options: {
-                responsive: true,
-                maintainAspectRatio: false,
+                responsive: true, maintainAspectRatio: false,
                 plugins: {
                     legend: { position: 'top' },
                     tooltip: {
@@ -1367,9 +845,7 @@ function printReportInNewWindow() {
 
     var styles = document.querySelectorAll('style');
     var styleText = '';
-    styles.forEach(function(style) {
-        styleText += style.innerHTML + '\n';
-    });
+    styles.forEach(function(style) { styleText += style.innerHTML + '\n'; });
 
     printWindow.document.write(`
         <!DOCTYPE html>
