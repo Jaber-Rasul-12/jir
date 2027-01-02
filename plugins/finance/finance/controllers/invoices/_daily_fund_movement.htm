@@ -1,737 +1,144 @@
-<!DOCTYPE html>
-<html lang="ku" dir="rtl">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Panela Amarên Malî</title>
-    <style>
-        /* ============ RTL GLOBAL RESET ============ */
-        * {
-            margin: 0;
-            padding: 0;
-            box-sizing: border-box;
-        }
-
-        body {
-            font-family: 'Segoe UI', Tahoma, Arial, sans-serif;
-            background: #f7fafc;
-            direction: rtl;
-            text-align: right;
-            line-height: 1.5;
-            color: #2d3748;
-        }
-
-        /* ============ Dashboard Container ============ */
-        .finance-dashboard {
-            padding: 20px;
-            max-width: 1400px;
-            margin: 0 auto;
-        }
-
-        .dashboard-header {
-            margin-bottom: 25px;
-        }
-
-        .dashboard-header h2 {
-            margin: 0;
-            font-size: 26px;
-            font-weight: 700;
-            color: #2d3748;
-            display: flex;
-            align-items: center;
-            gap: 10px;
-        }
-
-        .dashboard-header h2 i {
-            color: #667eea;
-            margin-left: 10px;
-        }
-
-        .text-muted {
-            color: #718096;
-            font-size: 14px;
-        }
-
-        /* ============ Print Toolbar ============ */
-        .print-toolbar {
-            margin-bottom: 20px;
-            text-align: right;
-        }
-
-        .btn-print {
-            background: linear-gradient(135deg, #667eea, #764ba2);
-            color: #fff;
-            border: none;
-            padding: 12px 28px;
-            border-radius: 10px;
-            font-size: 15px;
-            font-weight: 700;
-            cursor: pointer;
-            display: inline-flex;
-            align-items: center;
-            gap: 8px;
-            box-shadow: 0 4px 14px rgba(102, 126, 234, 0.4);
-            transition: transform 0.2s, box-shadow 0.2s;
-        }
-
-        .btn-print:hover {
-            transform: translateY(-2px);
-            box-shadow: 0 8px 22px rgba(102, 126, 234, 0.55);
-        }
-
-        /* ============ Section Titles ============ */
-        .section-title {
-            font-size: 18px;
-            font-weight: 700;
-            color: #2d3748;
-            margin: 30px 0 15px;
-            padding-bottom: 10px;
-            border-bottom: 2px solid #edf2f7;
-            display: flex;
-            align-items: center;
-            gap: 10px;
-        }
-
-        .section-title i {
-            color: #667eea;
-            font-size: 20px;
-        }
-
-        .section-title-dollar {
-            border-bottom-color: #38a169;
-            color: #276749;
-        }
-
-        .section-title-dollar i { color: #38a169; }
-
-        .section-title-syrian {
-            border-bottom-color: #3182ce;
-            color: #2c5282;
-        }
-
-        .section-title-syrian i { color: #3182ce; }
-
-        /* ============ KPI Grids ============ */
-        .kpi-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-            gap: 20px;
-            margin-bottom: 25px;
-        }
-
-        .kpi-grid-4 {
-            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-        }
-
-        .kpi-card {
-            background: #fff;
-            border-radius: 12px;
-            padding: 22px;
-            display: flex;
-            align-items: center;
-            gap: 16px;
-            box-shadow: 0 2px 12px rgba(0, 0, 0, 0.06);
-            transition: transform 0.25s, box-shadow 0.25s;
-            border-right: 4px solid transparent;
-            border-left: none;
-        }
-
-        .kpi-card:hover {
-            transform: translateY(-4px);
-            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.1);
-        }
-
-        .kpi-primary { border-right-color: #667eea; }
-        .kpi-danger  { border-right-color: #e53e3e; }
-        .kpi-success { border-right-color: #38a169; }
-        .kpi-info    { border-right-color: #3182ce; }
-
-        .kpi-icon {
-            width: 60px;
-            height: 60px;
-            border-radius: 14px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-size: 26px;
-            color: #fff;
-            flex-shrink: 0;
-        }
-
-        .kpi-primary .kpi-icon { background: linear-gradient(135deg, #667eea, #764ba2); }
-        .kpi-danger  .kpi-icon { background: linear-gradient(135deg, #f56565, #e53e3e); }
-        .kpi-success .kpi-icon { background: linear-gradient(135deg, #48bb78, #38a169); }
-        .kpi-info    .kpi-icon { background: linear-gradient(135deg, #4299e1, #3182ce); }
-
-        .kpi-body { flex: 1; min-width: 0; text-align: right; }
-
-        .kpi-label {
-            display: block;
-            font-size: 12px;
-            text-transform: uppercase;
-            letter-spacing: 0.5px;
-            color: #718096;
-            margin-bottom: 4px;
-            font-weight: 600;
-        }
-
-        .kpi-value {
-            margin: 0;
-            font-size: 26px;
-            font-weight: 800;
-            color: #1a202c;
-            line-height: 1.2;
-        }
-
-        .kpi-sub {
-            font-size: 12px;
-            color: #a0aec0;
-        }
-
-        /* ============ Finance Card ============ */
-        .finance-card {
-            background: #fff;
-            border-radius: 12px;
-            box-shadow: 0 2px 12px rgba(0, 0, 0, 0.06);
-            margin-bottom: 25px;
-            overflow: hidden;
-        }
-
-        .finance-card .card-header {
-            padding: 18px 24px;
-            border-bottom: 2px solid #f7fafc;
-            background: transparent;
-        }
-
-        .finance-card .card-header h4 {
-            margin: 0;
-            font-size: 16px;
-            font-weight: 700;
-            color: #2d3748;
-            display: flex;
-            align-items: center;
-            gap: 8px;
-        }
-
-        .finance-card .card-header h4 i {
-            color: #667eea;
-            margin-left: 8px;
-        }
-
-        .finance-card .card-body {
-            padding: 20px 24px;
-        }
-
-        /* ============ Currency Highlight Cards ============ */
-        .currency-dollar {
-            border-top: 4px solid #38a169;
-        }
-
-        .currency-syrian {
-            border-top: 4px solid #3182ce;
-        }
-
-        /* ============ Mini Stats ============ */
-        .mini-stat {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            padding: 12px 0;
-            border-bottom: 1px dashed #edf2f7;
-        }
-
-        .mini-stat:last-child { border-bottom: none; }
-
-        .mini-label {
-            font-size: 14px;
-            color: #718096;
-            font-weight: 500;
-        }
-
-        .mini-value {
-            font-size: 20px;
-            font-weight: 700;
-        }
-
-        .text-danger  { color: #e53e3e !important; }
-        .text-success { color: #38a169 !important; }
-        .text-right   { text-align: right; }
-        .border-top   { border-top: 2px solid #edf2f7; }
-
-        /* ============ Badges ============ */
-        .badge {
-            display: inline-block;
-            padding: 5px 10px;
-            font-size: 11px;
-            font-weight: 600;
-            border-radius: 6px;
-            text-transform: uppercase;
-        }
-
-        .badge-danger  { background: #fed7d7; color: #c53030; }
-        .badge-success { background: #c6f6d5; color: #276749; }
-        .badge-light   { background: #edf2f7; color: #4a5568; }
-
-        /* ============ Top List ============ */
-        .top-list {
-            list-style: none;
-            margin: 0;
-            padding: 0;
-        }
-
-        .top-list li {
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            padding: 12px 24px;
-            border-bottom: 1px solid #edf2f7;
-            font-size: 14px;
-        }
-
-        .top-list li:last-child { border-bottom: none; }
-        .top-list li:hover { background: #f7fafc; }
-
-        .flex-1 {
-            flex: 1;
-            overflow: hidden;
-            text-overflow: ellipsis;
-            white-space: nowrap;
-        }
-
-        /* ================================================================
-           REPORT TABLE — RTL PROFESSIONAL DESIGN
-           ================================================================ */
-        .report-table {
-            margin: 0;
-            font-size: 14px;
-            width: 100%;
-            border-collapse: separate;
-            border-spacing: 0;
-            direction: rtl;
-            table-layout: auto;
-        }
-
-        .report-table thead th {
-            background: #f7fafc;
-            font-weight: 700;
-            color: #4a5568;
-            font-size: 11px;
-            text-transform: uppercase;
-            letter-spacing: 0.6px;
-            padding: 12px 14px;
-            border: none;
-            border-bottom: 2px solid #e2e8f0;
-            white-space: nowrap;
-            text-align: center;
-        }
-
-        .report-table thead th.text-right {
-            text-align: left;
-        }
-
-        .report-table tbody td {
-            padding: 12px 14px;
-            vertical-align: middle;
-            border-bottom: 1px solid #edf2f7;
-            background: #fff;
-            text-align: center;
-        }
-
-        .report-table tbody td.text-right {
-            text-align: left;
-        }
-
-        .report-table tbody tr:hover td {
-            background: #f7fafc;
-        }
-
-        .report-table .col-base {
-            background: #fafbfc;
-        }
-
-        .report-table tbody tr:hover .col-base {
-            background: #f0f2f5;
-        }
-
-        .report-table .col-dollar-head {
-            background: linear-gradient(135deg, #38a169 0%, #2f855a 100%) !important;
-            color: #fff !important;
-            font-size: 12px !important;
-            font-weight: 800 !important;
-            letter-spacing: 0.8px;
-            border-bottom: 3px solid #276749 !important;
-            border-right: 2px solid #fff !important;
-            border-left: 2px solid #fff !important;
-        }
-
-        .report-table .col-syrian-head {
-            background: linear-gradient(135deg, #3182ce 0%, #2b6cb0 100%) !important;
-            color: #fff !important;
-            font-size: 12px !important;
-            font-weight: 800 !important;
-            letter-spacing: 0.8px;
-            border-bottom: 3px solid #2c5282 !important;
-            border-right: 2px solid #fff !important;
-            border-left: 2px solid #fff !important;
-        }
-
-        .report-table thead th.col-dollar {
-            background: #e6fffa !important;
-            color: #234e52 !important;
-            border-bottom: 2px solid #38a169 !important;
-            border-right: 1px solid #c6f6d5 !important;
-        }
-
-        .report-table thead th.col-syrian {
-            background: #ebf8ff !important;
-            color: #2a4365 !important;
-            border-bottom: 2px solid #3182ce !important;
-            border-right: 1px solid #bee3f8 !important;
-        }
-
-        .report-table thead th.col-dollar:last-of-type {
-            border-left: 3px solid #38a169 !important;
-        }
-
-        .report-table thead th.col-syrian:last-of-type {
-            border-left: 2px solid #3182ce !important;
-        }
-
-        .report-table tbody td.col-dollar {
-            background: #f0fff4;
-            border-right: 1px solid #e6fffa;
-        }
-
-        .report-table tbody tr:hover td.col-dollar {
-            background: #e6fffa;
-        }
-
-        .report-table tbody td.col-syrian {
-            background: #ebf8ff;
-            border-right: 1px solid #e6f7ff;
-        }
-
-        .report-table tbody tr:hover td.col-syrian {
-            background: #e0f2fe;
-        }
-
-        .report-table tbody td.col-dollar:nth-child(4),
-        .report-table tfoot td.col-dollar:nth-child(4) {
-            border-left: 3px solid #38a169 !important;
-        }
-
-        .report-table tfoot tr {
-            background: #1a202c !important;
-        }
-
-        .report-table tfoot td {
-            padding: 14px !important;
-            font-weight: 800;
-            font-size: 13px;
-            border-top: 3px solid #2d3748 !important;
-            border-bottom: none !important;
-            text-align: center;
-        }
-
-        .report-table tfoot td.text-right {
-            text-align: left;
-        }
-
-        .report-table tfoot td.col-base {
-            background: #1a202c !important;
-            color: #fff !important;
-            font-size: 14px;
-            letter-spacing: 0.5px;
-            text-transform: uppercase;
-        }
-
-        .report-table tfoot td.col-base:first-child {
-            border-right: 2px solid #4a5568 !important;
-        }
-        .report-table tfoot td.col-base:last-child {
-            border-left: 2px solid #4a5568 !important;
-        }
-
-        .report-table tfoot td.col-dollar {
-            background: #276749 !important;
-            color: #f0fff4 !important;
-            border-right: 1px solid #38a169 !important;
-        }
-
-        .report-table tfoot td.col-dollar:last-of-type {
-            border-left: 3px solid #38a169 !important;
-        }
-
-        .report-table tfoot td.col-syrian {
-            background: #2c5282 !important;
-            color: #ebf8ff !important;
-            border-right: 1px solid #3182ce !important;
-        }
-
-        .report-table tfoot td.col-syrian:last-of-type {
-            border-left: 2px solid #3182ce !important;
-        }
-
-        .report-table tfoot td.col-dollar.text-danger { color: #feb2b2 !important; }
-        .report-table tfoot td.col-dollar.text-success { color: #c6f6d5 !important; }
-        .report-table tfoot td.col-syrian.text-danger { color: #feb2b2 !important; }
-        .report-table tfoot td.col-syrian.text-success { color: #c6f6d5 !important; }
-
-        /* ============ Responsive ============ */
-        @media (max-width: 992px) {
-            .kpi-grid { grid-template-columns: repeat(2, 1fr); }
-            .report-table { font-size: 12px; }
-            .report-table th, .report-table td { padding: 8px 8px !important; }
-        }
-
-        @media (max-width: 768px) {
-            .kpi-grid { grid-template-columns: 1fr; }
-            .kpi-value { font-size: 22px; }
-
-            .finance-card .table { font-size: 11px; }
-            .finance-card .table th,
-            .finance-card .table td { padding: 6px 6px; }
-
-            .report-table thead th.col-dollar-head,
-            .report-table thead th.col-syrian-head {
-                font-size: 10px !important;
-                padding: 8px 6px !important;
-            }
-
-            .report-table thead th.col-dollar,
-            .report-table thead th.col-syrian {
-                font-size: 9px !important;
-                padding: 6px 4px !important;
-            }
-        }
-
-        /* ============ Budget Cell Highlight ============ */
-        .report-table tbody td.budget-cell,
-        .report-table tfoot td.budget-cell {
-            background: #fffaf0 !important;
-            font-weight: 600;
-            color: #1a202c !important;
-        }
-
-        .report-table tbody tr:hover td.budget-cell {
-            background: #feebc8 !important;
-        }
-
-        /* ============ Active Month Section ============ */
-        .active-month-section {
-            border-top: 3px dashed #cbd5e0;
-            padding-top: 20px;
-            margin-top: 25px;
-        }
-
-        .active-month-title {
-            font-size: 16px;
-            font-weight: 700;
-            color: #2d3748;
-            margin-bottom: 15px;
-            padding: 10px 14px;
-            background: linear-gradient(135deg, #edf2f7, #e2e8f0);
-            border-radius: 8px;
-            display: flex;
-            align-items: center;
-            gap: 8px;
-        }
-
-        /* ================================================================
-           PRINT — BOTH TABLES IN ONE PAGE
-           ================================================================ */
-               /* ================================================================
-           PRINT — BOTH TABLES IN ONE PAGE (NO OVERLAP)
-           ================================================================ */
-        @media print {
-            /* إخفاء كل شيء أولاً */
-            body * {
-                visibility: hidden;
-                margin-top: 10px !important;
-            }
-
-            /* إظهار التقرير فقط */
-            .report-only,
-            .report-only * {
-                visibility: visible;
-            }
-
-            /* إزالة position: absolute لمنع التراكب */
-            .report-only {
-                position: static !important;
-                margin: 0 !important;
-                padding: 0 !important;
-                width: 100% !important;
-                background: #fff !important;
-                box-shadow: none !important;
-                border: none !important;
-                border-radius: 0 !important;
-                display: block !important;
-            }
-
-            /* إخفاء العناصر غير المطلوبة */
-            .no-print,
-            .print-toolbar,
-            .dashboard-header,
-            .kpi-grid,
-            .section-title,
-            .row,
-            .finance-card:not(.report-only) {
-                display: none !important;
-            }
-
-            /* إخفاء رأس البطاقة */
-            .report-only .card-header {
-                display: none !important;
-            }
-
-            /* الجداول: خط صغير + padding ضيق */
-            .report-table {
-                width: 100% !important;
-                margin: 0 0 6px 0 !important;
-                padding: 0 !important;
-                border-collapse: collapse !important;
-                font-size: 10px !important;
-                page-break-inside: auto !important;
-            }
-
-            .report-table thead th,
-            .report-table tbody td,
-            .report-table tfoot td {
-                padding: 4px 6px !important;
-                font-size: 10px !important;
-                line-height: 1.2 !important;
-                vertical-align: middle !important;
-            }
-
-            .report-table thead th.col-dollar-head,
-            .report-table thead th.col-syrian-head {
-                font-size: 9px !important;
-                padding: 4px 4px !important;
-            }
-
-            .report-table thead th.col-dollar,
-            .report-table thead th.col-syrian {
-                font-size: 8px !important;
-                padding: 3px 3px !important;
-            }
-
-            .report-table tfoot td {
-                padding: 5px 6px !important;
-                font-size: 10px !important;
-            }
-
-            /* منع انقسام الصفوف */
-            .report-table tr {
-                page-break-inside: avoid !important;
-                page-break-after: auto !important;
-            }
-
-            /* الحفاظ على الألوان */
-            .report-table * {
-                -webkit-print-color-adjust: exact !important;
-                print-color-adjust: exact !important;
-                color-adjust: exact !important;
-            }
-
-            .report-table .col-dollar-head {
-                background: linear-gradient(135deg, #38a169 0%, #2f855a 100%) !important;
-                color: #fff !important;
-            }
-
-            .report-table .col-syrian-head {
-                background: linear-gradient(135deg, #3182ce 0%, #2b6cb0 100%) !important;
-                color: #fff !important;
-            }
-
-            .report-table tbody td.col-dollar { background: #f0fff4 !important; }
-            .report-table tbody td.col-syrian { background: #ebf8ff !important; }
-            .report-table tbody td.col-base { background: #fafbfc !important; }
-
-            .report-table tfoot td.col-dollar { background: #276749 !important; color: #f0fff4 !important; }
-            .report-table tfoot td.col-syrian { background: #2c5282 !important; color: #ebf8ff !important; }
-            .report-table tfoot td.col-base { background: #1a202c !important; color: #fff !important; }
-
-            .report-table tbody td.budget-cell { background: #fffaf0 !important; }
-            .report-table tfoot td.budget-cell { background: #276749 !important; color: #f0fff4 !important; }
-
-            /* قسم الشهر الفعّال */
-            .active-month-section {
-                page-break-inside: avoid !important;
-                page-break-before: auto !important;
-                margin-top: 8px !important;
-                padding-top: 8px !important;
-                display: block !important;
-                position: static !important;
-            }
-
-            .active-month-title {
-                background: #edf2f7 !important;
-                -webkit-print-color-adjust: exact !important;
-                print-color-adjust: exact !important;
-                font-size: 11px !important;
-                padding: 5px 8px !important;
-                margin-bottom: 6px !important;
-                display: block !important;
-            }
-
-            /* إعداد الصفحة */
-            @page {
-                margin: 0.3cm !important;
-                size: A4 landscape !important;
-            }
-
-            html, body {
-                margin-top: 10px !important;
-                padding: 0 !important;
-                height: auto !important;
-                overflow: visible !important;
-            }
-        }
-    </style>
-</head>
-<body>
-
-<div class="finance-dashboard">
-    <!-- ========== Header ========== -->
-    <div class="dashboard-header no-print">
-        <h2><i class="wn-icon-bar-chart">📊</i> Panela Amarên Malî</h2>
-        <p class="text-muted"><?= date('l, d F Y') ?></p>
+<!-- Chart JSON data -->
+<script id="chart-data" type="application/json">
+{
+    "months": <?= json_encode($months) ?>,
+    "dollarMonthlyPayments": <?= json_encode($dollarMonthlyPayments) ?>,
+    "dollarMonthlyReceipts": <?= json_encode($dollarMonthlyReceipts) ?>,
+    "syrianMonthlyPayments": <?= json_encode($syrianMonthlyPayments) ?>,
+    "syrianMonthlyReceipts": <?= json_encode($syrianMonthlyReceipts) ?>
+}
+</script>
+
+<!-- ========== Chart: Lîreya Sûrî ========== -->
+<div class="finance-card currency-syrian no-print">
+    <div class="card-header">
+        <h4><i class="wn-icon-chart-bar">📉</i> Dabeşkirina Mehane - Lîreya Sûrî</h4>
     </div>
-
-    <!-- ========== Print Button ========== -->
-    <div class="no-print print-toolbar">
-        <button type="button" class="btn-print" onclick="printReportInNewWindow()">
-            <i class="wn-icon-print">🖨️</i> Çapkirin
-        </button>
+    <div class="card-body">
+        <canvas id="chartSyrian" height="80"></canvas>
     </div>
+</div>
 
-    <!-- ========== Chart: Lîreya Sûrî ========== -->
-    <div class="finance-card currency-syrian no-print">
-        <div class="card-header">
-            <h4><i class="wn-icon-chart-bar">📉</i> Dabeşkirina Mehane - Lîreya Sûrî</h4>
-        </div>
-        <div class="card-body">
-            <canvas id="chartSyrian" height="80"></canvas>
-        </div>
+<!-- ========== Model Type Stats (report-only) ========== -->
+<div class="section-title no-print">
+    <i class="wn-icon-list">📋</i> Rapora Qasa a Giştî
+</div>
+
+<div class="finance-card report-only">
+    <div class="card-header no-print">
+        <h4><i class="wn-icon-list">📋</i> Rapora Qasa a Giştî</h4>
     </div>
+    <div class="card-body p-0" style="padding:0 !important;">
+        <table class="table mb-0 report-table" dir="rtl">
+            <thead>
+                <tr>
+                    <th colspan="4" class="text-center col-syrian-head">💷 Lîreya Sûrî (ل.س)</th>
+                    <th colspan="4" class="text-center col-dollar-head">💵 Dolarê Amerîkî ($)</th>
+                    <th rowspan="2" class="align-middle col-base">Navê</th>
+                    <th rowspan="2" class="align-middle col-base">#</th>
+                </tr>
+                <tr>
+                    <th class="text-right col-syrian">Pereyên mayî</th>
+                    <th class="text-right col-syrian">çûn</th>
+                    <th class="text-right col-syrian">Hatin</th>
+                    <th class="text-right col-syrian">Resmal</th>
+                    <th class="text-right col-dollar">Pereyên mayî</th>
+                    <th class="text-right col-dollar">çûn</th>
+                    <th class="text-right col-dollar">Hatin</th>
+                    <th class="text-right col-dollar">Resmal</th>
+                </tr>
+            </thead>
+            <tbody>
+                <?php foreach ($modelTypeStats as $i => $stat): ?>
+                    <?php
+                        $syrianRemaining = $stat['syrian_budget'] + $stat['syrian_receipt'] - $stat['syrian_payment'];
+                        $dollarRemaining = $stat['dollar_budget'] + $stat['dollar_receipt'] - $stat['dollar_payment'];
+                    ?>
+                    <tr>
+                        <td class="text-right col-syrian">
+                            <strong class="<?= $syrianRemaining >= 0 ? 'text-success' : 'text-danger' ?>">
+                                <?= number_format($syrianRemaining, 0, '.', ',') ?> ل.س
+                            </strong>
+                        </td>
+                        <td class="text-right text-danger col-syrian">
+                            <?= number_format($stat['syrian_payment'], 0, '.', ',') ?> ل.س
+                        </td>
+                        <td class="text-right text-success col-syrian">
+                            <?= number_format($stat['syrian_receipt'], 0, '.', ',') ?> ل.س
+                        </td>
+                        <td class="text-right col-syrian budget-cell">
+                            <span class="badge badge-light">
+                                <?= number_format($stat['syrian_budget'], 0, '.', ',') ?> ل.س
+                            </span>
+                        </td>
+                        <td class="text-right col-dollar">
+                            <strong class="<?= $dollarRemaining >= 0 ? 'text-success' : 'text-danger' ?>">
+                                <?= number_format($dollarRemaining, 0, '.', ',') ?> $
+                            </strong>
+                        </td>
+                        <td class="text-right text-danger col-dollar">
+                            <?= number_format($stat['dollar_payment'], 0, '.', ',') ?> $
+                        </td>
+                        <td class="text-right text-success col-dollar">
+                            <?= number_format($stat['dollar_receipt'], 0, '.', ',') ?> $
+                        </td>
+                        <td class="text-right col-dollar budget-cell">
+                            <span class="badge badge-light">
+                                <?= number_format($stat['dollar_budget'], 0, '.', ',') ?> $
+                            </span>
+                        </td>
+                        <td class="col-base"><strong><?= e($stat['name']) ?></strong></td>
+                        <td class="col-base"><?= $i + 1 ?></td>
+                    </tr>
+                <?php endforeach; ?>
+            </tbody>
+            <tfoot>
+                <tr class="font-weight-bold">
+                    <?php
+                        $syrianTotalRemaining = $totalSyrianBudget + $syrian->total_receipt - $syrian->total_payment;
+                        $dollarTotalRemaining = $totalDollarBudget + $dollar->total_receipt - $dollar->total_payment;
+                    ?>
+                    <td class="text-right col-syrian">
+                        <?= number_format($syrianTotalRemaining, 0, '.', ',') ?> ل.س
+                    </td>
+                    <td class="text-right text-danger col-syrian">
+                        <?= number_format($syrian->total_payment, 0, '.', ',') ?> ل.س
+                    </td>
+                    <td class="text-right text-success col-syrian">
+                        <?= number_format($syrian->total_receipt, 0, '.', ',') ?> ل.س
+                    </td>
+                    <td class="text-right col-syrian budget-cell">
+                        <?= number_format($totalSyrianBudget, 0, '.', ',') ?> ل.س
+                    </td>
+                    <td class="text-right col-dollar">
+                        <?= number_format($dollarTotalRemaining, 0, '.', ',') ?> $
+                    </td>
+                    <td class="text-right text-danger col-dollar">
+                        <?= number_format($dollar->total_payment, 0, '.', ',') ?> $
+                    </td>
+                    <td class="text-right text-success col-dollar">
+                        <?= number_format($dollar->total_receipt, 0, '.', ',') ?> $
+                    </td>
+                    <td class="text-right col-dollar budget-cell">
+                        <?= number_format($totalDollarBudget, 0, '.', ',') ?> $
+                    </td>
+                    <td class="text-right col-base">Giştî</td>
+                </tr>
+            </tfoot>
+        </table>
 
-    <!-- ========== Model Type Stats (report-only) ========== -->
-    <div class="section-title no-print">
-        <i class="wn-icon-list">📋</i> Rapora Qasa a Giştî
-    </div>
+        <!-- ========== جدول الشهر الفعّال ========== -->
+        <?php if (!empty($activeMonthName)): ?>
+        <div class="active-month-section">
+            <h4 class="active-month-title">
+                📅 Mehê - <?= e($activeMonthName) ?>
+            </h4>
 
-    <!-- RTL REPORT TABLE -->
-    <div class="finance-card report-only">
-        <div class="card-header no-print">
-            <h4><i class="wn-icon-list">📋</i> Rapora Qasa a Giştî</h4>
-        </div>
-        <div class="card-body p-0" style="padding:0 !important;">
             <table class="table mb-0 report-table" dir="rtl">
                 <thead>
                     <tr>
-                        <th colspan="4" class="text-center col-syrian-head">💷 Lîreya Sûrî (ل.س)</th>
-                        <th colspan="4" class="text-center col-dollar-head">💵 Dolarê Amerîkî ($)</th>
+                        <th colspan="3" class="text-center col-syrian-head">💷 Lîreya Sûrî (ل.س)</th>
+                        <th colspan="3" class="text-center col-dollar-head">💵 Dolarê Amerîkî ($)</th>
                         <th rowspan="2" class="align-middle col-base">Navê</th>
                         <th rowspan="2" class="align-middle col-base">#</th>
                     </tr>
@@ -739,24 +146,21 @@
                         <th class="text-right col-syrian">Pereyên mayî</th>
                         <th class="text-right col-syrian">çûn</th>
                         <th class="text-right col-syrian">Hatin</th>
-                        <th class="text-right col-syrian">Resmal</th>
                         <th class="text-right col-dollar">Pereyên mayî</th>
                         <th class="text-right col-dollar">çûn</th>
                         <th class="text-right col-dollar">Hatin</th>
-                        <th class="text-right col-dollar">Resmal</th>
                     </tr>
                 </thead>
                 <tbody>
-                    <?php foreach ($modelTypeStats as $i => $stat): ?>
+                    <?php foreach ($activeMonthStats as $i => $stat): ?>
                         <?php
-                            // Pereyên mayî = Resmal (budget) + Hatin (receipt) - çûn (payment)
-                            $syrianRemaining = $stat['syrian_budget'] + $stat['syrian_receipt'] - $stat['syrian_payment'];
-                            $dollarRemaining = $stat['dollar_budget'] + $stat['dollar_receipt'] - $stat['dollar_payment'];
+                            $aSyrianRemaining = $stat['syrian_receipt'] - $stat['syrian_payment'];
+                            $aDollarRemaining = $stat['dollar_receipt'] - $stat['dollar_payment'];
                         ?>
                         <tr>
                             <td class="text-right col-syrian">
-                                <strong class="<?= $syrianRemaining >= 0 ? 'text-success' : 'text-danger' ?>">
-                                    <?= number_format($syrianRemaining, 0, '.', ',') ?> ل.س
+                                <strong class="<?= $aSyrianRemaining >= 0 ? 'text-success' : 'text-danger' ?>">
+                                    <?= number_format($aSyrianRemaining, 0, '.', ',') ?> ل.س
                                 </strong>
                             </td>
                             <td class="text-right text-danger col-syrian">
@@ -765,14 +169,9 @@
                             <td class="text-right text-success col-syrian">
                                 <?= number_format($stat['syrian_receipt'], 0, '.', ',') ?> ل.س
                             </td>
-                            <td class="text-right col-syrian budget-cell">
-                                <span class="badge badge-light">
-                                    <?= number_format($stat['syrian_budget'], 0, '.', ',') ?> ل.س
-                                </span>
-                            </td>
                             <td class="text-right col-dollar">
-                                <strong class="<?= $dollarRemaining >= 0 ? 'text-success' : 'text-danger' ?>">
-                                    <?= number_format($dollarRemaining, 0, '.', ',') ?> $
+                                <strong class="<?= $aDollarRemaining >= 0 ? 'text-success' : 'text-danger' ?>">
+                                    <?= number_format($aDollarRemaining, 0, '.', ',') ?> $
                                 </strong>
                             </td>
                             <td class="text-right text-danger col-dollar">
@@ -781,11 +180,6 @@
                             <td class="text-right text-success col-dollar">
                                 <?= number_format($stat['dollar_receipt'], 0, '.', ',') ?> $
                             </td>
-                            <td class="text-right col-dollar budget-cell">
-                                <span class="badge badge-light">
-                                    <?= number_format($stat['dollar_budget'], 0, '.', ',') ?> $
-                                </span>
-                            </td>
                             <td class="col-base"><strong><?= e($stat['name']) ?></strong></td>
                             <td class="col-base"><?= $i + 1 ?></td>
                         </tr>
@@ -793,625 +187,358 @@
                 </tbody>
                 <tfoot>
                     <tr class="font-weight-bold">
-                        <?php
-                            $syrianTotalRemaining = $totalSyrianBudget + $syrian->total_receipt - $syrian->total_payment;
-                            $dollarTotalRemaining = $totalDollarBudget + $dollar->total_receipt - $dollar->total_payment;
-                        ?>
                         <td class="text-right col-syrian">
-                            <?= number_format($syrianTotalRemaining, 0, '.', ',') ?> ل.س
+                            <?= number_format($activeMonthSyrian->total_receipt - $activeMonthSyrian->total_payment, 0, '.', ',') ?> ل.س
                         </td>
                         <td class="text-right text-danger col-syrian">
-                            <?= number_format($syrian->total_payment, 0, '.', ',') ?> ل.س
+                            <?= number_format($activeMonthSyrian->total_payment, 0, '.', ',') ?> ل.س
                         </td>
                         <td class="text-right text-success col-syrian">
-                            <?= number_format($syrian->total_receipt, 0, '.', ',') ?> ل.س
-                        </td>
-                        <td class="text-right col-syrian budget-cell">
-                            <?= number_format($totalSyrianBudget, 0, '.', ',') ?> ل.س
+                            <?= number_format($activeMonthSyrian->total_receipt, 0, '.', ',') ?> ل.س
                         </td>
                         <td class="text-right col-dollar">
-                            <?= number_format($dollarTotalRemaining, 0, '.', ',') ?> $
+                            <?= number_format($activeMonthDollar->total_receipt - $activeMonthDollar->total_payment, 0, '.', ',') ?> $
                         </td>
                         <td class="text-right text-danger col-dollar">
-                            <?= number_format($dollar->total_payment, 0, '.', ',') ?> $
+                            <?= number_format($activeMonthDollar->total_payment, 0, '.', ',') ?> $
                         </td>
                         <td class="text-right text-success col-dollar">
-                            <?= number_format($dollar->total_receipt, 0, '.', ',') ?> $
-                        </td>
-                        <td class="text-right col-dollar budget-cell">
-                            <?= number_format($totalDollarBudget, 0, '.', ',') ?> $
+                            <?= number_format($activeMonthDollar->total_receipt, 0, '.', ',') ?> $
                         </td>
                         <td class="text-right col-base">Giştî</td>
+                        <td class="text-right col-base">—</td>
                     </tr>
                 </tfoot>
             </table>
+        </div>
+        <?php endif; ?>
+    </div>
+</div>
 
-            <!-- ========== جدول الشهر الفعّال (بدون ميزانية) ========== -->
-            <?php if (!empty($activeMonthName)): ?>
-            <div class="active-month-section">
-                <h4 class="active-month-title">
-                    📅  Mehê - <?= e($activeMonthName) ?>
-                </h4>
+<!-- ========== KPI Giştî ========== -->
+<div class="section-title no-print">
+    <i class="wn-icon-globe">🌐</i> Komî ya Giştî (Hemû Dirav)
+</div>
 
-                <table class="table mb-0 report-table" dir="rtl">
-                    <thead>
-                        <tr>
-                            <th colspan="3" class="text-center col-syrian-head">💷 Lîreya Sûrî (ل.س)</th>
-                            <th colspan="3" class="text-center col-dollar-head">💵 Dolarê Amerîkî ($)</th>
-                            <th rowspan="2" class="align-middle col-base">Navê</th>
-                            <th rowspan="2" class="align-middle col-base">#</th>
-                        </tr>
-                        <tr>
-                            <th class="text-right col-syrian">Pereyên mayî</th>
-                            <th class="text-right col-syrian">çûn</th>
-                            <th class="text-right col-syrian">Hatin</th>
-                            <th class="text-right col-dollar">Pereyên mayî</th>
-                            <th class="text-right col-dollar">çûn</th>
-                            <th class="text-right col-dollar">Hatin</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <?php foreach ($activeMonthStats as $i => $stat): ?>
-                            <?php
-                                // Pereyên mayî = Hatin (receipt) - çûn (payment) فقط (بدون ميزانية)
-                                $aSyrianRemaining = $stat['syrian_receipt'] - $stat['syrian_payment'];
-                                $aDollarRemaining = $stat['dollar_receipt'] - $stat['dollar_payment'];
-                            ?>
-                            <tr>
-                                <td class="text-right col-syrian">
-                                    <strong class="<?= $aSyrianRemaining >= 0 ? 'text-success' : 'text-danger' ?>">
-                                        <?= number_format($aSyrianRemaining, 0, '.', ',') ?> ل.س
-                                    </strong>
-                                </td>
-                                <td class="text-right text-danger col-syrian">
-                                    <?= number_format($stat['syrian_payment'], 0, '.', ',') ?> ل.س
-                                </td>
-                                <td class="text-right text-success col-syrian">
-                                    <?= number_format($stat['syrian_receipt'], 0, '.', ',') ?> ل.س
-                                </td>
-                                <td class="text-right col-dollar">
-                                    <strong class="<?= $aDollarRemaining >= 0 ? 'text-success' : 'text-danger' ?>">
-                                        <?= number_format($aDollarRemaining, 0, '.', ',') ?> $
-                                    </strong>
-                                </td>
-                                <td class="text-right text-danger col-dollar">
-                                    <?= number_format($stat['dollar_payment'], 0, '.', ',') ?> $
-                                </td>
-                                <td class="text-right text-success col-dollar">
-                                    <?= number_format($stat['dollar_receipt'], 0, '.', ',') ?> $
-                                </td>
-                                <td class="col-base"><strong><?= e($stat['name']) ?></strong></td>
-                                <td class="col-base"><?= $i + 1 ?></td>
-                            </tr>
-                        <?php endforeach; ?>
-                    </tbody>
-                    <tfoot>
-                        <tr class="font-weight-bold">
-                            <td class="text-right col-syrian">
-                                <?= number_format($activeMonthSyrian->total_receipt - $activeMonthSyrian->total_payment, 0, '.', ',') ?> ل.س
-                            </td>
-                            <td class="text-right text-danger col-syrian">
-                                <?= number_format($activeMonthSyrian->total_payment, 0, '.', ',') ?> ل.س
-                            </td>
-                            <td class="text-right text-success col-syrian">
-                                <?= number_format($activeMonthSyrian->total_receipt, 0, '.', ',') ?> ل.س
-                            </td>
-                            <td class="text-right col-dollar">
-                                <?= number_format($activeMonthDollar->total_receipt - $activeMonthDollar->total_payment, 0, '.', ',') ?> $
-                            </td>
-                            <td class="text-right text-danger col-dollar">
-                                <?= number_format($activeMonthDollar->total_payment, 0, '.', ',') ?> $
-                            </td>
-                            <td class="text-right text-success col-dollar">
-                                <?= number_format($activeMonthDollar->total_receipt, 0, '.', ',') ?> $
-                            </td>
-                            <td class="text-right col-base">Giştî</td>
-                            <td class="text-right col-base">—</td>
-                        </tr>
-                    </tfoot>
-                </table>
-            </div>
-            <?php endif; ?>
+<div class="kpi-grid kpi-grid-4 no-print">
+    <div class="kpi-card kpi-primary">
+        <div class="kpi-icon"><i class="wn-icon-money">💰</i></div>
+        <div class="kpi-body">
+            <span class="kpi-label">Komî ya Biran</span>
+            <h3 class="kpi-value"><?= number_format($totalAmount, 0, '.', ',') ?></h3>
+            <span class="kpi-sub">
+                <?= number_format($dollar->total_amount, 0, '.', ',') ?> $ +
+                <?= number_format($syrian->total_amount, 0, '.', ',') ?> ل.س
+            </span>
         </div>
     </div>
 
-    <!-- ========== KPI Giştî ========== -->
-    <div class="section-title no-print">
-        <i class="wn-icon-globe">🌐</i> Komî ya Giştî (Hemû Dirav)
-    </div>
-
-    <div class="kpi-grid kpi-grid-4 no-print">
-        <div class="kpi-card kpi-primary">
-            <div class="kpi-icon"><i class="wn-icon-money">💰</i></div>
-            <div class="kpi-body">
-                <span class="kpi-label">Komî ya Biran</span>
-                <h3 class="kpi-value"><?= number_format($totalAmount, 0, '.', ',') ?></h3>
-                <span class="kpi-sub">
-                    <?= number_format($dollar->total_amount, 0, '.', ',') ?> $ +
-                    <?= number_format($syrian->total_amount, 0, '.', ',') ?> ل.س
-                </span>
-            </div>
-        </div>
-
-        <div class="kpi-card kpi-danger">
-            <div class="kpi-icon"><i class="wn-icon-arrow-up">⬆️</i></div>
-            <div class="kpi-body">
-                <span class="kpi-label">Komî ya çûnkirinê</span>
-                <h3 class="kpi-value"><?= number_format($totalPayments, 0, '.', ',') ?></h3>
-                <span class="kpi-sub">
-                    <?= number_format($dollar->total_payment, 0, '.', ',') ?> $ +
-                    <?= number_format($syrian->total_payment, 0, '.', ',') ?> ل.س
-                </span>
-            </div>
-        </div>
-
-        <div class="kpi-card kpi-success">
-            <div class="kpi-icon"><i class="wn-icon-arrow-down">⬇️</i></div>
-            <div class="kpi-body">
-                <span class="kpi-label">Komî ya Hatinê</span>
-                <h3 class="kpi-value"><?= number_format($totalReceipts, 0, '.', ',') ?></h3>
-                <span class="kpi-sub">
-                    <?= number_format($dollar->total_receipt, 0, '.', ',') ?> $ +
-                    <?= number_format($syrian->total_receipt, 0, '.', ',') ?> ل.س
-                </span>
-            </div>
-        </div>
-
-        <div class="kpi-card kpi-info">
-            <div class="kpi-icon"><i class="wn-icon-balance-scale">⚖️</i></div>
-            <div class="kpi-body">
-                <span class="kpi-label">Pereyên mayî yên giştîa Safî (Nêzîkî)</span>
-                <h3 class="kpi-value <?= ($dollar->total_receipt - $dollar->total_payment) >= 0 ? 'text-success' : 'text-danger' ?>">
-                    <?= number_format($dollar->total_receipt - $dollar->total_payment, 0, '.', ',') ?> $
-                </h3>
-                <span class="kpi-sub">
-                    <?= number_format($syrian->total_receipt - $syrian->total_payment, 0, '.', ',') ?> ل.س
-                </span>
-            </div>
+    <div class="kpi-card kpi-danger">
+        <div class="kpi-icon"><i class="wn-icon-arrow-up">⬆️</i></div>
+        <div class="kpi-body">
+            <span class="kpi-label">Komî ya çûnkirinê</span>
+            <h3 class="kpi-value"><?= number_format($totalPayments, 0, '.', ',') ?></h3>
+            <span class="kpi-sub">
+                <?= number_format($dollar->total_payment, 0, '.', ',') ?> $ +
+                <?= number_format($syrian->total_payment, 0, '.', ',') ?> ل.س
+            </span>
         </div>
     </div>
 
-    <!-- ========== Beşa Dolar ========== -->
-    <div class="section-title section-title-dollar no-print">
-        <i class="wn-icon-dollar">💵</i> Dolarê Amerîkî ($)
-    </div>
-
-    <div class="kpi-grid kpi-grid-4 no-print">
-        <div class="kpi-card kpi-primary">
-            <div class="kpi-icon"><i class="wn-icon-money">💰</i></div>
-            <div class="kpi-body">
-                <span class="kpi-label">Komî ya Biran</span>
-                <h3 class="kpi-value"><?= number_format($dollar->total_amount, 0, '.', ',') ?> $</h3>
-                <span class="kpi-sub"><?= $dollar->total_count ?> muamele</span>
-            </div>
-        </div>
-
-        <div class="kpi-card kpi-danger">
-            <div class="kpi-icon"><i class="wn-icon-arrow-up">⬆️</i></div>
-            <div class="kpi-body">
-                <span class="kpi-label">Komî ya çûnkirinê</span>
-                <h3 class="kpi-value"><?= number_format($dollar->total_payment, 0, '.', ',') ?> $</h3>
-                <span class="kpi-sub"><?= $dollar->payment_count ?> muamele</span>
-            </div>
-        </div>
-
-        <div class="kpi-card kpi-success">
-            <div class="kpi-icon"><i class="wn-icon-arrow-down">⬇️</i></div>
-            <div class="kpi-body">
-                <span class="kpi-label">Komî ya Hatinê</span>
-                <h3 class="kpi-value"><?= number_format($dollar->total_receipt, 0, '.', ',') ?> $</h3>
-                <span class="kpi-sub"><?= $dollar->receipt_count ?> muamele</span>
-            </div>
-        </div>
-
-        <div class="kpi-card kpi-info">
-            <div class="kpi-icon"><i class="wn-icon-balance-scale">⚖️</i></div>
-            <div class="kpi-body">
-                <span class="kpi-label">Pereyên mayî yên giştî</span>
-                <h3 class="kpi-value <?= ($dollar->total_receipt - $dollar->total_payment) >= 0 ? 'text-success' : 'text-danger' ?>">
-                    <?= number_format($dollar->total_receipt - $dollar->total_payment, 0, '.', ',') ?> $
-                </h3>
-                <span class="kpi-sub">
-                    <?= ($dollar->total_receipt - $dollar->total_payment) >= 0 ? 'Zêde' : 'Kêmî' ?>
-                </span>
-            </div>
+    <div class="kpi-card kpi-success">
+        <div class="kpi-icon"><i class="wn-icon-arrow-down">⬇️</i></div>
+        <div class="kpi-body">
+            <span class="kpi-label">Komî ya Hatinê</span>
+            <h3 class="kpi-value"><?= number_format($totalReceipts, 0, '.', ',') ?></h3>
+            <span class="kpi-sub">
+                <?= number_format($dollar->total_receipt, 0, '.', ',') ?> $ +
+                <?= number_format($syrian->total_receipt, 0, '.', ',') ?> ل.س
+            </span>
         </div>
     </div>
 
-    <!-- ========== Beşa Lîreya Sûrî ========== -->
-    <div class="section-title section-title-syrian no-print">
-        <i class="wn-icon-money">💷</i> Lîreya Sûrî (ل.س)
-    </div>
-
-    <div class="kpi-grid kpi-grid-4 no-print">
-        <div class="kpi-card kpi-primary">
-            <div class="kpi-icon"><i class="wn-icon-money">💰</i></div>
-            <div class="kpi-body">
-                <span class="kpi-label">Komî ya Biran</span>
-                <h3 class="kpi-value"><?= number_format($syrian->total_amount, 0, '.', ',') ?> ل.س</h3>
-                <span class="kpi-sub"><?= $syrian->total_count ?> muamele</span>
-            </div>
-        </div>
-
-        <div class="kpi-card kpi-danger">
-            <div class="kpi-icon"><i class="wn-icon-arrow-up">⬆️</i></div>
-            <div class="kpi-body">
-                <span class="kpi-label">Komî ya çûnkirinê</span>
-                <h3 class="kpi-value"><?= number_format($syrian->total_payment, 0, '.', ',') ?> ل.س</h3>
-                <span class="kpi-sub"><?= $syrian->payment_count ?> muamele</span>
-            </div>
-        </div>
-
-        <div class="kpi-card kpi-success">
-            <div class="kpi-icon"><i class="wn-icon-arrow-down">⬇️</i></div>
-            <div class="kpi-body">
-                <span class="kpi-label">Komî ya Hatinê</span>
-                <h3 class="kpi-value"><?= number_format($syrian->total_receipt, 0, '.', ',') ?> ل.س</h3>
-                <span class="kpi-sub"><?= $syrian->receipt_count ?> muamele</span>
-            </div>
-        </div>
-
-        <div class="kpi-card kpi-info">
-            <div class="kpi-icon"><i class="wn-icon-balance-scale">⚖️</i></div>
-            <div class="kpi-body">
-                <span class="kpi-label">Pereyên mayî yên giştî</span>
-                <h3 class="kpi-value <?= ($syrian->total_receipt - $syrian->total_payment) >= 0 ? 'text-success' : 'text-danger' ?>">
-                    <?= number_format($syrian->total_receipt - $syrian->total_payment, 0, '.', ',') ?> ل.س
-                </h3>
-                <span class="kpi-sub">
-                    <?= ($syrian->total_receipt - $syrian->total_payment) >= 0 ? 'Zêde' : 'Kêmî' ?>
-                </span>
-            </div>
-        </div>
-    </div>
-
-    <!-- ========== Mehê Niha ========== -->
-    <div class="section-title no-print">
-        <i class="wn-icon-calendar">📅</i> Amarên Mehê Niha
-    </div>
-
-    <div class="row no-print">
-        <div class="col-md-6">
-            <div class="finance-card currency-dollar">
-                <div class="card-header">
-                    <h4><i class="wn-icon-dollar">💵</i> Dolar ($)</h4>
-                </div>
-                <div class="card-body">
-                    <div class="mini-stat">
-                        <span class="mini-label">çûn</span>
-                        <span class="mini-value text-danger"><?= number_format($monthDollar->total_payment, 0, '.', ',') ?> $</span>
-                    </div>
-                    <div class="mini-stat">
-                        <span class="mini-label">Hatin</span>
-                        <span class="mini-value text-success"><?= number_format($monthDollar->total_receipt, 0, '.', ',') ?> $</span>
-                    </div>
-                    <div class="mini-stat border-top">
-                        <span class="mini-label">Cudahî</span>
-                        <span class="mini-value <?= ($monthDollar->total_receipt - $monthDollar->total_payment) >= 0 ? 'text-success' : 'text-danger' ?>">
-                            <?= number_format($monthDollar->total_receipt - $monthDollar->total_payment, 0, '.', ',') ?> $
-                        </span>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <div class="col-md-6">
-            <div class="finance-card currency-syrian">
-                <div class="card-header">
-                    <h4><i class="wn-icon-money">💷</i> Lîreya Sûrî (ل.س)</h4>
-                </div>
-                <div class="card-body">
-                    <div class="mini-stat">
-                        <span class="mini-label">çûn</span>
-                        <span class="mini-value text-danger"><?= number_format($monthSyrian->total_payment, 0, '.', ',') ?> ل.س</span>
-                    </div>
-                    <div class="mini-stat">
-                        <span class="mini-label">Hatin</span>
-                        <span class="mini-value text-success"><?= number_format($monthSyrian->total_receipt, 0, '.', ',') ?> ل.س</span>
-                    </div>
-                    <div class="mini-stat border-top">
-                        <span class="mini-label">Cudahî</span>
-                        <span class="mini-value <?= ($monthSyrian->total_receipt - $monthSyrian->total_payment) >= 0 ? 'text-success' : 'text-danger' ?>">
-                            <?= number_format($monthSyrian->total_receipt - $monthSyrian->total_payment, 0, '.', ',') ?> ل.س
-                        </span>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <!-- ========== Sala Niha ========== -->
-    <div class="section-title no-print">
-        <i class="wn-icon-calendar-o">📆</i> Amarên Sala <?= $currentYear ?>
-    </div>
-
-    <div class="row no-print">
-        <div class="col-md-6">
-            <div class="finance-card currency-dollar">
-                <div class="card-header">
-                    <h4><i class="wn-icon-dollar">💵</i> Dolar ($)</h4>
-                </div>
-                <div class="card-body">
-                    <div class="mini-stat">
-                        <span class="mini-label">çûn</span>
-                        <span class="mini-value text-danger"><?= number_format($yearDollar->total_payment, 0, '.', ',') ?> $</span>
-                    </div>
-                    <div class="mini-stat">
-                        <span class="mini-label">Hatin</span>
-                        <span class="mini-value text-success"><?= number_format($yearDollar->total_receipt, 0, '.', ',') ?> $</span>
-                    </div>
-                    <div class="mini-stat border-top">
-                        <span class="mini-label">Cudahî</span>
-                        <span class="mini-value <?= ($yearDollar->total_receipt - $yearDollar->total_payment) >= 0 ? 'text-success' : 'text-danger' ?>">
-                            <?= number_format($yearDollar->total_receipt - $yearDollar->total_payment, 0, '.', ',') ?> $
-                        </span>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <div class="col-md-6">
-            <div class="finance-card currency-syrian">
-                <div class="card-header">
-                    <h4><i class="wn-icon-money">💷</i> Lîreya Sûrî (ل.س)</h4>
-                </div>
-                <div class="card-body">
-                    <div class="mini-stat">
-                        <span class="mini-label">çûn</span>
-                        <span class="mini-value text-danger"><?= number_format($yearSyrian->total_payment, 0, '.', ',') ?> ل.س</span>
-                    </div>
-                    <div class="mini-stat">
-                        <span class="mini-label">Hatin</span>
-                        <span class="mini-value text-success"><?= number_format($yearSyrian->total_receipt, 0, '.', ',') ?> ل.س</span>
-                    </div>
-                    <div class="mini-stat border-top">
-                        <span class="mini-label">Cudahî</span>
-                        <span class="mini-value <?= ($yearSyrian->total_receipt - $yearSyrian->total_payment) >= 0 ? 'text-success' : 'text-danger' ?>">
-                            <?= number_format($yearSyrian->total_receipt - $yearSyrian->total_payment, 0, '.', ',') ?> ل.س
-                        </span>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <!-- ========== Chart: Dolar ========== -->
-    <div class="finance-card currency-dollar no-print">
-        <div class="card-header">
-            <h4><i class="wn-icon-chart-bar">📉</i> Dabeşkirina Mehane - Dolar ($)</h4>
-        </div>
-        <div class="card-body">
-            <canvas id="chartDollar" height="80"></canvas>
-        </div>
-    </div>
-
-    <!-- ========== Top Muamele ========== -->
-    <div class="row no-print">
-        <div class="col-md-6">
-            <div class="finance-card currency-dollar">
-                <div class="card-header">
-                    <h4><i class="wn-icon-star">⭐</i> 5 Muameleyên Herî Bilind - Dolar</h4>
-                </div>
-                <div class="card-body p-0">
-                    <ul class="top-list">
-                        <?php foreach ($topDollar as $inv): ?>
-                            <li>
-                                <span class="badge badge-<?= $inv->type === 'payment' ? 'danger' : 'success' ?>">
-                                    <?= $inv->type === 'payment' ? 'çûn' : 'Hatin' ?>
-                                </span>
-                                <span class="flex-1"><?= e($inv->amount_name) ?></span>
-                                <strong><?= number_format($inv->amount, 0, '.', ',') ?> $</strong>
-                            </li>
-                        <?php endforeach; ?>
-                    </ul>
-                </div>
-            </div>
-        </div>
-
-        <div class="col-md-6">
-            <div class="finance-card currency-syrian">
-                <div class="card-header">
-                    <h4><i class="wn-icon-star">⭐</i> 5 Muameleyên Herî Bilind - Lîreya Sûrî</h4>
-                </div>
-                <div class="card-body p-0">
-                    <ul class="top-list">
-                        <?php foreach ($topSyrian as $inv): ?>
-                            <li>
-                                <span class="badge badge-<?= $inv->type === 'payment' ? 'danger' : 'success' ?>">
-                                    <?= $inv->type === 'payment' ? 'çûn' : 'Hatin' ?>
-                                </span>
-                                <span class="flex-1"><?= e($inv->amount_name) ?></span>
-                                <strong><?= number_format($inv->amount, 0, '.', ',') ?> ل.س</strong>
-                            </li>
-                        <?php endforeach; ?>
-                    </ul>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <!-- ========== Recent Muamele ========== -->
-    <div class="finance-card no-print">
-        <div class="card-header">
-            <h4><i class="wn-icon-clock-o">🕒</i> 10 Muameleyên Herî Nû</h4>
-        </div>
-        <div class="card-body p-0">
-            <ul class="top-list">
-                <?php foreach ($recentInvoices as $inv): ?>
-                    <li>
-                        <span class="badge badge-<?= $inv->type === 'payment' ? 'danger' : 'success' ?>">
-                            <?= $inv->type === 'payment' ? 'çûn' : 'Hatin' ?>
-                        </span>
-                        <span class="badge badge-light">
-                            <?= $inv->currency === 'dollar' ? '$' : 'ل.س' ?>
-                        </span>
-                        <span class="flex-1"><?= e($inv->amount_name) ?></span>
-                        <small class="text-muted"><?= $inv->created_at->format('d/m') ?></small>
-                        <strong>
-                            <?= number_format($inv->amount, 0, '.', ',') ?>
-                            <?= $inv->currency === 'dollar' ? '$' : 'ل.س' ?>
-                        </strong>
-                    </li>
-                <?php endforeach; ?>
-            </ul>
+    <div class="kpi-card kpi-info">
+        <div class="kpi-icon"><i class="wn-icon-balance-scale">⚖️</i></div>
+        <div class="kpi-body">
+            <span class="kpi-label">Pereyên mayî yên giştîa Safî (Nêzîkî)</span>
+            <h3 class="kpi-value <?= ($dollar->total_receipt - $dollar->total_payment) >= 0 ? 'text-success' : 'text-danger' ?>">
+                <?= number_format($dollar->total_receipt - $dollar->total_payment, 0, '.', ',') ?> $
+            </h3>
+            <span class="kpi-sub">
+                <?= number_format($syrian->total_receipt - $syrian->total_payment, 0, '.', ',') ?> ل.س
+            </span>
         </div>
     </div>
 </div>
 
-<!-- Chart.js -->
-<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<!-- ========== Beşa Dolar ========== -->
+<div class="section-title section-title-dollar no-print">
+    <i class="wn-icon-dollar">💵</i> Dolarê Amerîkî ($)
+</div>
 
-<script>
-document.addEventListener('DOMContentLoaded', function () {
-    var months = <?= json_encode($months) ?>;
+<div class="kpi-grid kpi-grid-4 no-print">
+    <div class="kpi-card kpi-primary">
+        <div class="kpi-icon"><i class="wn-icon-money">💰</i></div>
+        <div class="kpi-body">
+            <span class="kpi-label">Komî ya Biran</span>
+            <h3 class="kpi-value"><?= number_format($dollar->total_amount, 0, '.', ',') ?> $</h3>
+            <span class="kpi-sub"><?= $dollar->total_count ?> muamele</span>
+        </div>
+    </div>
 
-    // ===== Chart: Dolar =====
-    var dollarCtx = document.getElementById('chartDollar');
-    if (dollarCtx) {
-        new Chart(dollarCtx, {
-            type: 'bar',
-            data: {
-                labels: months,
-                datasets: [
-                    {
-                        label: 'çûn ($)',
-                        data: <?= json_encode($dollarMonthlyPayments) ?>,
-                        backgroundColor: 'rgba(229, 62, 62, 0.75)',
-                        borderColor: 'rgba(229, 62, 62, 1)',
-                        borderWidth: 1,
-                        borderRadius: 6
-                    },
-                    {
-                        label: 'Hatin ($)',
-                        data: <?= json_encode($dollarMonthlyReceipts) ?>,
-                        backgroundColor: 'rgba(56, 161, 105, 0.75)',
-                        borderColor: 'rgba(56, 161, 105, 1)',
-                        borderWidth: 1,
-                        borderRadius: 6
-                    }
-                ]
-            },
-            options: {
-                responsive: true,
-                maintainAspectRatio: false,
-                plugins: {
-                    legend: { position: 'top' },
-                    tooltip: {
-                        callbacks: {
-                            label: function (ctx) {
-                                return ctx.dataset.label + ': ' + Number(ctx.parsed.y).toLocaleString() + ' $';
-                            }
-                        }
-                    }
-                },
-                scales: { y: { beginAtZero: true } }
-            }
-        });
-    }
+    <div class="kpi-card kpi-danger">
+        <div class="kpi-icon"><i class="wn-icon-arrow-up">⬆️</i></div>
+        <div class="kpi-body">
+            <span class="kpi-label">Komî ya çûnkirinê</span>
+            <h3 class="kpi-value"><?= number_format($dollar->total_payment, 0, '.', ',') ?> $</h3>
+            <span class="kpi-sub"><?= $dollar->payment_count ?> muamele</span>
+        </div>
+    </div>
 
-    // ===== Chart: Lîreya Sûrî =====
-    var syrianCtx = document.getElementById('chartSyrian');
-    if (syrianCtx) {
-        new Chart(syrianCtx, {
-            type: 'bar',
-            data: {
-                labels: months,
-                datasets: [
-                    {
-                        label: 'çûn (ل.س)',
-                        data: <?= json_encode($syrianMonthlyPayments) ?>,
-                        backgroundColor: 'rgba(229, 62, 62, 0.75)',
-                        borderColor: 'rgba(229, 62, 62, 1)',
-                        borderWidth: 1,
-                        borderRadius: 6
-                    },
-                    {
-                        label: 'Hatin (ل.س)',
-                        data: <?= json_encode($syrianMonthlyReceipts) ?>,
-                        backgroundColor: 'rgba(56, 161, 105, 0.75)',
-                        borderColor: 'rgba(56, 161, 105, 1)',
-                        borderWidth: 1,
-                        borderRadius: 6
-                    }
-                ]
-            },
-            options: {
-                responsive: true,
-                maintainAspectRatio: false,
-                plugins: {
-                    legend: { position: 'top' },
-                    tooltip: {
-                        callbacks: {
-                            label: function (ctx) {
-                                return ctx.dataset.label + ': ' + Number(ctx.parsed.y).toLocaleString() + ' ل.س';
-                            }
-                        }
-                    }
-                },
-                scales: { y: { beginAtZero: true } }
-            }
-        });
-    }
-});
+    <div class="kpi-card kpi-success">
+        <div class="kpi-icon"><i class="wn-icon-arrow-down">⬇️</i></div>
+        <div class="kpi-body">
+            <span class="kpi-label">Komî ya Hatinê</span>
+            <h3 class="kpi-value"><?= number_format($dollar->total_receipt, 0, '.', ',') ?> $</h3>
+            <span class="kpi-sub"><?= $dollar->receipt_count ?> muamele</span>
+        </div>
+    </div>
 
-// ===== Print Report in New Window =====
-function printReportInNewWindow() {
-    var reportContent = document.querySelector('.report-only');
-    if (!reportContent) return;
+    <div class="kpi-card kpi-info">
+        <div class="kpi-icon"><i class="wn-icon-balance-scale">⚖️</i></div>
+        <div class="kpi-body">
+            <span class="kpi-label">Pereyên mayî yên giştî</span>
+            <h3 class="kpi-value <?= ($dollar->total_receipt - $dollar->total_payment) >= 0 ? 'text-success' : 'text-danger' ?>">
+                <?= number_format($dollar->total_receipt - $dollar->total_payment, 0, '.', ',') ?> $
+            </h3>
+            <span class="kpi-sub">
+                <?= ($dollar->total_receipt - $dollar->total_payment) >= 0 ? 'Zêde' : 'Kêmî' ?>
+            </span>
+        </div>
+    </div>
+</div>
 
-    var printWindow = window.open('', '_blank', 'width=1200,height=800');
-    if (!printWindow) {
-        alert('Ji kerema xwe popup-ê vekin da ku çapkirinê bikar bînin.');
-        return;
-    }
+<!-- ========== Beşa Lîreya Sûrî ========== -->
+<div class="section-title section-title-syrian no-print">
+    <i class="wn-icon-money">💷</i> Lîreya Sûrî (ل.س)
+</div>
 
-    var styles = document.querySelectorAll('style');
-    var styleText = '';
-    styles.forEach(function(style) {
-        styleText += style.innerHTML + '\n';
-    });
+<div class="kpi-grid kpi-grid-4 no-print">
+    <div class="kpi-card kpi-primary">
+        <div class="kpi-icon"><i class="wn-icon-money">💰</i></div>
+        <div class="kpi-body">
+            <span class="kpi-label">Komî ya Biran</span>
+            <h3 class="kpi-value"><?= number_format($syrian->total_amount, 0, '.', ',') ?> ل.س</h3>
+            <span class="kpi-sub"><?= $syrian->total_count ?> muamele</span>
+        </div>
+    </div>
 
-    printWindow.document.write(`
-        <!DOCTYPE html>
-        <html lang="ku" dir="rtl">
-        <head>
-            <meta charset="UTF-8">
-            <title>Rapora Qasa a Giştî</title>
-            <style>
-                ${styleText}
-                html, body { margin: 0 !important; padding: 0 !important; direction: rtl !important; background: #fff; }
-                .report-only { position: static !important; margin: 0 !important; padding: 0 !important; width: 100% !important; }
-                .report-table { width: 100% !important; margin: 0 0 8px 0 !important; padding: 0 !important; direction: rtl !important; font-size: 10px !important; }
-                .report-table thead th, .report-table tbody td, .report-table tfoot td { padding: 4px 6px !important; font-size: 10px !important; line-height: 1.2 !important; }
-                .report-table thead th.col-dollar-head, .report-table thead th.col-syrian-head { font-size: 9px !important; padding: 4px 4px !important; }
-                .report-table thead th.col-dollar, .report-table thead th.col-syrian { font-size: 8px !important; padding: 3px 3px !important; }
-                .report-table tfoot td { padding: 5px 6px !important; font-size: 10px !important; }
-                .no-print { display: none !important; }
-                @page { margin: 0.3cm !important; size: A4 landscape !important; }
-                .card-body { padding: 0 !important; }
-                .finance-card { box-shadow: none !important; border: none !important; border-radius: 0 !important; margin: 0 !important; }
-                .report-only .card-header { display: none !important; }
-                .active-month-section { page-break-inside: avoid !important; margin-top: 10px !important; padding-top: 10px !important; }
-                .active-month-title { font-size: 11px !important; padding: 5px 8px !important; margin-bottom: 6px !important; background: #edf2f7 !important; }
-                .report-table { page-break-inside: auto !important; }
-                .report-table tr { page-break-inside: avoid !important; page-break-after: auto !important; }
-            </style>
-        </head>
-        <body dir="rtl">
-            ${reportContent.outerHTML}
-            <script>
-                window.onload = function() {
-                    window.print();
-                    setTimeout(function() { window.close(); }, 500);
-                };
-            <\/script>
-        </body>
-        </html>
-    `);
+    <div class="kpi-card kpi-danger">
+        <div class="kpi-icon"><i class="wn-icon-arrow-up">⬆️</i></div>
+        <div class="kpi-body">
+            <span class="kpi-label">Komî ya çûnkirinê</span>
+            <h3 class="kpi-value"><?= number_format($syrian->total_payment, 0, '.', ',') ?> ل.س</h3>
+            <span class="kpi-sub"><?= $syrian->payment_count ?> muamele</span>
+        </div>
+    </div>
 
-    printWindow.document.close();
-}
-</script>
+    <div class="kpi-card kpi-success">
+        <div class="kpi-icon"><i class="wn-icon-arrow-down">⬇️</i></div>
+        <div class="kpi-body">
+            <span class="kpi-label">Komî ya Hatinê</span>
+            <h3 class="kpi-value"><?= number_format($syrian->total_receipt, 0, '.', ',') ?> ل.س</h3>
+            <span class="kpi-sub"><?= $syrian->receipt_count ?> muamele</span>
+        </div>
+    </div>
 
-</body>
-</html>
+    <div class="kpi-card kpi-info">
+        <div class="kpi-icon"><i class="wn-icon-balance-scale">⚖️</i></div>
+        <div class="kpi-body">
+            <span class="kpi-label">Pereyên mayî yên giştî</span>
+            <h3 class="kpi-value <?= ($syrian->total_receipt - $syrian->total_payment) >= 0 ? 'text-success' : 'text-danger' ?>">
+                <?= number_format($syrian->total_receipt - $syrian->total_payment, 0, '.', ',') ?> ل.س
+            </h3>
+            <span class="kpi-sub">
+                <?= ($syrian->total_receipt - $syrian->total_payment) >= 0 ? 'Zêde' : 'Kêmî' ?>
+            </span>
+        </div>
+    </div>
+</div>
+
+<!-- ========== Mehê Niha ========== -->
+<div class="section-title no-print">
+    <i class="wn-icon-calendar">📅</i> Amarên Mehê Niha
+</div>
+
+<div class="row no-print">
+    <div class="col-md-6">
+        <div class="finance-card currency-dollar">
+            <div class="card-header"><h4><i class="wn-icon-dollar">💵</i> Dolar ($)</h4></div>
+            <div class="card-body">
+                <div class="mini-stat">
+                    <span class="mini-label">çûn</span>
+                    <span class="mini-value text-danger"><?= number_format($monthDollar->total_payment, 0, '.', ',') ?> $</span>
+                </div>
+                <div class="mini-stat">
+                    <span class="mini-label">Hatin</span>
+                    <span class="mini-value text-success"><?= number_format($monthDollar->total_receipt, 0, '.', ',') ?> $</span>
+                </div>
+                <div class="mini-stat border-top">
+                    <span class="mini-label">Cudahî</span>
+                    <span class="mini-value <?= ($monthDollar->total_receipt - $monthDollar->total_payment) >= 0 ? 'text-success' : 'text-danger' ?>">
+                        <?= number_format($monthDollar->total_receipt - $monthDollar->total_payment, 0, '.', ',') ?> $
+                    </span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-6">
+        <div class="finance-card currency-syrian">
+            <div class="card-header"><h4><i class="wn-icon-money">💷</i> Lîreya Sûrî (ل.س)</h4></div>
+            <div class="card-body">
+                <div class="mini-stat">
+                    <span class="mini-label">çûn</span>
+                    <span class="mini-value text-danger"><?= number_format($monthSyrian->total_payment, 0, '.', ',') ?> ل.س</span>
+                </div>
+                <div class="mini-stat">
+                    <span class="mini-label">Hatin</span>
+                    <span class="mini-value text-success"><?= number_format($monthSyrian->total_receipt, 0, '.', ',') ?> ل.س</span>
+                </div>
+                <div class="mini-stat border-top">
+                    <span class="mini-label">Cudahî</span>
+                    <span class="mini-value <?= ($monthSyrian->total_receipt - $monthSyrian->total_payment) >= 0 ? 'text-success' : 'text-danger' ?>">
+                        <?= number_format($monthSyrian->total_receipt - $monthSyrian->total_payment, 0, '.', ',') ?> ل.س
+                    </span>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ========== Sala Niha ========== -->
+<div class="section-title no-print">
+    <i class="wn-icon-calendar-o">📆</i> Amarên Sala <?= $currentYear ?>
+</div>
+
+<div class="row no-print">
+    <div class="col-md-6">
+        <div class="finance-card currency-dollar">
+            <div class="card-header"><h4><i class="wn-icon-dollar">💵</i> Dolar ($)</h4></div>
+            <div class="card-body">
+                <div class="mini-stat">
+                    <span class="mini-label">çûn</span>
+                    <span class="mini-value text-danger"><?= number_format($yearDollar->total_payment, 0, '.', ',') ?> $</span>
+                </div>
+                <div class="mini-stat">
+                    <span class="mini-label">Hatin</span>
+                    <span class="mini-value text-success"><?= number_format($yearDollar->total_receipt, 0, '.', ',') ?> $</span>
+                </div>
+                <div class="mini-stat border-top">
+                    <span class="mini-label">Cudahî</span>
+                    <span class="mini-value <?= ($yearDollar->total_receipt - $yearDollar->total_payment) >= 0 ? 'text-success' : 'text-danger' ?>">
+                        <?= number_format($yearDollar->total_receipt - $yearDollar->total_payment, 0, '.', ',') ?> $
+                    </span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-6">
+        <div class="finance-card currency-syrian">
+            <div class="card-header"><h4><i class="wn-icon-money">💷</i> Lîreya Sûrî (ل.س)</h4></div>
+            <div class="card-body">
+                <div class="mini-stat">
+                    <span class="mini-label">çûn</span>
+                    <span class="mini-value text-danger"><?= number_format($yearSyrian->total_payment, 0, '.', ',') ?> ل.س</span>
+                </div>
+                <div class="mini-stat">
+                    <span class="mini-label">Hatin</span>
+                    <span class="mini-value text-success"><?= number_format($yearSyrian->total_receipt, 0, '.', ',') ?> ل.س</span>
+                </div>
+                <div class="mini-stat border-top">
+                    <span class="mini-label">Cudahî</span>
+                    <span class="mini-value <?= ($yearSyrian->total_receipt - $yearSyrian->total_payment) >= 0 ? 'text-success' : 'text-danger' ?>">
+                        <?= number_format($yearSyrian->total_receipt - $yearSyrian->total_payment, 0, '.', ',') ?> ل.س
+                    </span>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ========== Chart: Dolar ========== -->
+<div class="finance-card currency-dollar no-print">
+    <div class="card-header">
+        <h4><i class="wn-icon-chart-bar">📉</i> Dabeşkirina Mehane - Dolar ($)</h4>
+    </div>
+    <div class="card-body">
+        <canvas id="chartDollar" height="80"></canvas>
+    </div>
+</div>
+
+<!-- ========== Top Muamele ========== -->
+<div class="row no-print">
+    <div class="col-md-6">
+        <div class="finance-card currency-dollar">
+            <div class="card-header"><h4><i class="wn-icon-star">⭐</i> 5 Muameleyên Herî Bilind - Dolar</h4></div>
+            <div class="card-body p-0">
+                <ul class="top-list">
+                    <?php foreach ($topDollar as $inv): ?>
+                        <li>
+                            <span class="badge badge-<?= $inv->type === 'payment' ? 'danger' : 'success' ?>">
+                                <?= $inv->type === 'payment' ? 'çûn' : 'Hatin' ?>
+                            </span>
+                            <span class="flex-1"><?= e($inv->amount_name) ?></span>
+                            <strong><?= number_format($inv->amount, 0, '.', ',') ?> $</strong>
+                        </li>
+                    <?php endforeach; ?>
+                </ul>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-6">
+        <div class="finance-card currency-syrian">
+            <div class="card-header"><h4><i class="wn-icon-star">⭐</i> 5 Muameleyên Herî Bilind - Lîreya Sûrî</h4></div>
+            <div class="card-body p-0">
+                <ul class="top-list">
+                    <?php foreach ($topSyrian as $inv): ?>
+                        <li>
+                            <span class="badge badge-<?= $inv->type === 'payment' ? 'danger' : 'success' ?>">
+                                <?= $inv->type === 'payment' ? 'çûn' : 'Hatin' ?>
+                            </span>
+                            <span class="flex-1"><?= e($inv->amount_name) ?></span>
+                            <strong><?= number_format($inv->amount, 0, '.', ',') ?> ل.س</strong>
+                        </li>
+                    <?php endforeach; ?>
+                </ul>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ========== Recent Muamele ========== -->
+<div class="finance-card no-print">
+    <div class="card-header"><h4><i class="wn-icon-clock-o">🕒</i> 10 Muameleyên Herî Nû</h4></div>
+    <div class="card-body p-0">
+        <ul class="top-list">
+            <?php foreach ($recentInvoices as $inv): ?>
+                <li>
+                    <span class="badge badge-<?= $inv->type === 'payment' ? 'danger' : 'success' ?>">
+                        <?= $inv->type === 'payment' ? 'çûn' : 'Hatin' ?>
+                    </span>
+                    <span class="badge badge-light">
+                        <?= $inv->currency === 'dollar' ? '$' : 'ل.س' ?>
+                    </span>
+                    <span class="flex-1"><?= e($inv->amount_name) ?></span>
+                    <small class="text-muted"><?= $inv->created_at->format('d/m') ?></small>
+                    <strong>
+                        <?= number_format($inv->amount, 0, '.', ',') ?>
+                        <?= $inv->currency === 'dollar' ? '$' : 'ل.س' ?>
+                    </strong>
+                </li>
+            <?php endforeach; ?>
+        </ul>
+    </div>
+</div>

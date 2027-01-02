@@ -1,0 +1,9 @@
+<select id="filter-month" class="filter-select">
+    <option value="">-- Hemû Meh --</option>
+    <?php foreach ($months as $month): ?>
+        <option value="<?= $month->id ?>"
+            <?= (!empty($selected_month_id) && $selected_month_id == $month->id) ? 'selected' : '' ?>>
+            <?= e($month->name) ?>
+        </option>
+    <?php endforeach; ?>
+</select>
